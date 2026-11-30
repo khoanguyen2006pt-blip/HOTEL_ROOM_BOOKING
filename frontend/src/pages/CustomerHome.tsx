@@ -1,0 +1,38 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useRoomSearch } from '../hooks/useRoomSearch';
+import { initialCriteria } from '../services/mockData';
+import { SearchBar } from '../components/SearchBar';
+import { RoomCard } from '../components/RoomCard';
+import { RoomDetailDialog } from '../components/RoomDetailDialog';
+import { BookingSheet } from '../components/BookingSheet';
+import { Icon } from '../components/Icon';
+import type { Room } from '../types/domain';
+import type { SessionUser } from '../api/authApi';
+export function CustomerHome({user,onNeedAuth,onToast}:{user:SessionUser|null;onNeedAuth:()=>void;onToast:(text:string)=>void}){
+  const [criteria,setCriteria]=useState(initialCriteria),[selected,setSelected]=useState<string[]>([]),[detail,setDetail]=useState<Room|null>(null),[showBooking,setShowBooking]=useState(false),[awaitingAuth,setAwaitingAuth]=useState(false),[filter,setFilter]=useState<'all'|'suite'|'deluxe'|'standard'>('all'),[sort,setSort]=useState<'recommended'|'price-asc'|'price-desc'>('recommended');
+  const {rooms,loading,error,search}=useRoomSearch(criteria);
+  const filtered=useMemo(()=>rooms.filter(room=>filter==='all'||room.type===filter).sort((a,b)=>sort==='price-asc'?a.price-b.price:sort==='price-desc'?b.price-a.price:0),[rooms,filter,sort]);
+  const selectedRooms=rooms.filter(room=>selected.includes(room.id));
+  useEffect(()=>{if(user&&awaitingAuth){setShowBooking(true);setAwaitingAuth(false)}},[user,awaitingAuth]);
+  const searchNow=()=>{if(criteria.checkOut<=criteria.checkIn){onToast('Ngày trả phòng cần sau ngày nhận phòng.');return}void search();document.querySelector('#rooms')?.scrollIntoView({behavior:'smooth'})};
+  const toggle=(id:string)=>setSelected(current=>{if(current.includes(id))return current.filter(x=>x!==id);if(current.length>=criteria.rooms){onToast(`Bạn đang tìm ${criteria.rooms} phòng. Hãy tăng số phòng hoặc bỏ chọn một phòng.`);return current}return [...current,id]});
+  const startBooking=()=>{if(selected.length!==criteria.rooms){onToast(`Hãy chọn đủ ${criteria.rooms} phòng để tiếp tục.`);return}if(!user){setAwaitingAuth(true);onNeedAuth();return}setShowBooking(true)};
+  return <main className="customer-home">
+    <section className="hero-stage"><div className="hero-copy"><span className="eyebrow"><i/> MỘT KHÁCH SẠN · MỘT KỲ NGHỈ CỦA RIÊNG BẠN</span><h1>Tìm nơi<br/><em>thuộc về bạn.</em></h1><p>Một bộ sưu tập những không gian được tạo nên để bạn chậm lại, nghỉ ngơi và bắt đầu một hành trình mới.</p><a className="quiet-link" href="#rooms">Khám phá các căn phòng <Icon name="arrow" size={17}/></a><div className="hero-stats"><div><strong>04</strong><span>LOẠI PHÒNG</span></div><div><strong>01</strong><span>KHÁCH SẠN</span></div><div className="hero-stats-rating"><strong>4.9 <span>★★★★★</span></strong><span>ĐÁNH GIÁ CỦA KHÁCH</span></div></div></div>
+      <div className="hero-feature"><img src="https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1800&q=90" alt="Phòng nghỉ suite với ánh sáng ấm"/><div className="hero-image-shade"/><span className="feature-label">THE AN COLLECTION <i/> 01 — 04</span><div className="feature-caption"><div><span>AN SIGNATURE</span><h2>Nghỉ ngơi,<br/>theo cách của bạn.</h2></div><button className="round-link" onClick={()=>document.querySelector('#rooms')?.scrollIntoView({behavior:'smooth'})} aria-label="Xem phòng"><Icon name="arrow" size={20}/></button></div><div className="feature-progress"><i/><i/><i/><i/></div></div>
+    </section>
+    <SearchBar value={criteria} onChange={next=>{setCriteria(next);setSelected([])}} onSearch={searchNow}/>
+    <section className="collection-section" id="rooms"><div className="section-overline"><span className="eyebrow"><i/> THE COLLECTION</span><span className="room-count-label">{String(filtered.length).padStart(2,'0')} KHÔNG GIAN</span></div><div className="collection-heading"><div><h2>Chọn căn phòng.<br/><em>Bắt đầu câu chuyện.</em></h2></div><div className="collection-description"><p>Mỗi căn phòng mang một cảm giác riêng. Tìm không gian phù hợp với nhịp điệu chuyến đi của bạn.</p><a href="#experience" className="quiet-link">Khám phá trải nghiệm <Icon name="arrow" size={16}/></a></div></div>
+      <div className="catalog-controls"><div className="filter-tabs">{([['all','Tất cả'],['suite','Suite'],['deluxe','Deluxe'],['standard','Superior']] as const).map(([value,label])=><button key={value} className={filter===value?'active':''} onClick={()=>setFilter(value)}>{label}</button>)}</div><label className="sort-select"><Icon name="sliders" size={15}/><span>Sắp xếp</span><select value={sort} onChange={e=>setSort(e.target.value as typeof sort)}><option value="recommended">Đề xuất</option><option value="price-asc">Giá thấp đến cao</option><option value="price-desc">Giá cao đến thấp</option></select><Icon name="chevron" size={14}/></label></div>
+      {error&&<div className="inline-error">{error} <button onClick={()=>void search()}>Thử lại</button></div>}
+      {loading?<div className="loading-state"><span className="loader"/>Đang tìm những căn phòng phù hợp...</div>:<div className="room-grid">{filtered.map(room=><RoomCard key={room.id} room={room} selected={selected.includes(room.id)} onToggle={()=>toggle(room.id)} onDetails={()=>setDetail(room)}/>)}</div>}
+      {!loading&&!filtered.length&&<div className="empty-state"><Icon name="search" size={23}/><h3>Chưa tìm thấy phòng phù hợp</h3><p>Thử thay đổi số khách hoặc bộ lọc loại phòng.</p></div>}
+      <div className="collection-footnote"><span>GIÁ ĐƯỢC TÍNH THEO TỪNG ĐÊM</span><span>THUẾ VÀ PHÍ ĐÃ BAO GỒM</span><button onClick={()=>onToast('Chính sách được trình bày theo đặc tả v2.1.')}>Chính sách lưu trú <Icon name="arrow" size={15}/></button></div>
+    </section>
+    <section className="experience-strip" id="experience"><div className="experience-image"><img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1300&q=80" alt="Không gian sinh hoạt yên tĩnh" loading="lazy"/></div><div className="experience-copy"><span className="eyebrow"><i/> AN HOTEL · SAIGON</span><h2>Chạm vào<br/><em>nhịp sống chậm.</em></h2><p>Từ tách cà phê đầu ngày đến ánh đèn dịu cuối tối, mỗi chi tiết được chăm chút để kỳ nghỉ của bạn có khoảng thở.</p><a className="quiet-link" href="#rooms">Tìm căn phòng của bạn <Icon name="arrow" size={16}/></a></div><div className="experience-number">01 / 03</div></section>
+    <footer className="site-footer" id="footer"><a className="brand-lockup" href="#top"><span className="brand-mark">A<span>N</span></span><span>AN HOTEL<small>STAY A LITTLE CLOSER</small></span></a><div className="footer-address">18 Nguyễn Huệ, Quận 1<br/>Thành phố Hồ Chí Minh</div><div className="footer-contact">+84 28 3822 8822<br/>hello@anhotel.vn</div><div className="footer-legal">© 2026 AN HOTEL<br/>DESIGNED FOR YOUR STAY.</div></footer>
+    {selected.length>0&&<div className="selection-dock"><div><span className="selection-count">{String(selected.length).padStart(2,'0')}</span><div><b>{selectedRooms.map(room=>room.name).join(' + ')}</b><span>{selected.length} / {criteria.rooms} PHÒNG ĐÃ CHỌN</span></div></div><button onClick={startBooking}>Tiếp tục đặt phòng <Icon name="arrow" size={17}/></button></div>}
+    {detail&&<RoomDetailDialog room={detail} onClose={()=>setDetail(null)} onSelect={()=>{toggle(detail.id);setDetail(null)}}/>}
+    {showBooking&&user&&<BookingSheet rooms={selectedRooms} criteria={criteria} user={user} onClose={()=>setShowBooking(false)} onSuccess={booking=>{onToast(`Đặt phòng ${booking.code} đã xác nhận (mô phỏng).`);setSelected([])}}/>}
+  </main>
+}

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f8f7f3" />
+  <title>Maison An — Đặt phòng khách sạn</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="Maison An trang chủ"><span class="brand-mark">M</span><span>MAISON <b>AN</b><small>HOTEL & RESIDENCE</small></span></a>
+    <nav class="main-nav"><a class="active" href="#rooms">Phòng nghỉ</a><a href="#experience">Trải nghiệm</a><a href="#policy">Chính sách</a></nav>
+    <div class="header-actions"><button class="icon-button" aria-label="Ngôn ngữ">◎ <span>VI</span></button><button class="login-button" id="loginBtn">Đăng nhập</button><button class="menu-button" id="menuBtn" aria-label="Mở menu">☰</button></div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy"><div class="eyebrow"><span></span> KỲ NGHỈ CỦA RIÊNG BẠN</div><h1>Một nơi để<br/><em>chậm lại.</em></h1><p>Chạm vào sự an yên giữa lòng thành phố. Chúng tôi đã chuẩn bị căn phòng hoàn hảo cho chuyến đi của bạn.</p><a class="text-link" href="#rooms">Khám phá phòng nghỉ <span>↘</span></a></div>
+      <div class="hero-art" role="img" aria-label="Minh họa phòng khách sạn sang trọng"><div class="sun"></div><div class="art-window"><div class="window-view"></div><div class="curtain left"></div><div class="curtain right"></div></div><div class="wall-art">a<br/><i>n</i></div><div class="bed"><div class="headboard"></div><div class="pillow p1"></div><div class="pillow p2"></div><div class="duvet"></div><div class="throw"></div></div><div class="nightstand"><div class="lamp"></div></div><div class="plant"><i></i><i></i><i></i><b></b></div><div class="art-caption">01 — THE SIGNATURE SUITE</div></div>
+      <div class="hero-index"><span>01</span><i></i><span>03</span></div>
+    </section>
+
+    <section class="search-wrap" aria-label="Tìm phòng">
+      <div class="search-intro"><span class="tiny-label">LÊN KẾ HOẠCH</span><strong>Tìm kỳ nghỉ<br/>của bạn</strong></div>
+      <label class="search-field"><span>NHẬN PHÒNG</span><input type="date" id="checkin" value="2026-11-12" /></label>
+      <label class="search-field"><span>TRẢ PHÒNG</span><input type="date" id="checkout" value="2026-11-15" /></label>
+      <label class="search-field guests-field"><span>SỐ KHÁCH</span><select id="guests"><option value="1">1 khách</option><option value="2" selected>2 khách</option><option value="3">3 khách</option><option value="4">4 khách</option></select></label>
+      <button class="search-button" id="searchBtn">Tìm phòng <span>→</span></button>
+    </section>
+
+    <section class="rooms-section" id="rooms">
+      <div class="section-heading"><div><div class="eyebrow"><span></span> KHÔNG GIAN NGHỈ NGƠI</div><h2>Chọn căn phòng<br/><em>hợp với bạn.</em></h2></div><div class="heading-aside"><p>Mỗi căn phòng là một câu chuyện về sự tĩnh tại, được chăm chút từ chất liệu đến ánh sáng.</p><button class="filter-button" id="filterBtn">Bộ lọc <span>⌄</span></button></div></div>
+      <div class="filter-panel" id="filterPanel"><label>Khoảng giá<select id="priceFilter"><option value="all">Tất cả mức giá</option><option value="2">Dưới 3 triệu/đêm</option><option value="3">Từ 3 triệu/đêm</option></select></label><label>Loại phòng<select id="typeFilter"><option value="all">Tất cả loại phòng</option><option value="suite">Suite</option><option value="deluxe">Deluxe</option><option value="standard">Standard</option></select></label><button id="applyFilter">Áp dụng lọc</button></div>
+      <div class="room-grid" id="roomGrid"></div>
+      <div class="load-more"><span id="roomCount">03 căn phòng</span><a href="#rooms" id="showAll">Xem tất cả phòng <span>→</span></a></div>
+    </section>
+
+    <section class="quote-section" id="experience"><span class="quote-mark">“</span><blockquote>Chúng tôi tin rằng<br/>sự sang trọng thật sự<br/>nằm trong <em>những điều giản dị.</em></blockquote><span class="quote-credit">— TRIẾT LÝ MAISON AN</span></section>
+    <footer id="policy"><div class="footer-brand">MAISON <b>AN</b><p>Để mỗi chuyến đi<br/>là một lần trở về.</p></div><div><span class="tiny-label">LIÊN HỆ</span><p>18 Nguyễn Huệ, Quận 1<br/>Thành phố Hồ Chí Minh</p><p>+84 28 3822 8822<br/>hello@maisonan.vn</p></div><div><span class="tiny-label">HỖ TRỢ</span><a href="#policy">Chính sách đặt phòng</a><a href="#policy">Chính sách hoàn tiền</a><a href="#policy">Câu hỏi thường gặp</a></div><div class="copyright">© 2026 MAISON AN HOTEL<br/>MADE FOR SLOW LIVING.</div></footer>
+  </main>
+  <div class="modal-backdrop" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="closeModal" aria-label="Đóng">×</button><div id="modalContent"></div></section></div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>

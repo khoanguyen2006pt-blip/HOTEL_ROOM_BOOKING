@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.pnpm-store/
+*.tsbuildinfo
+*.log
+
+.env
+.env.*
+!.env.example
+
+/Dac_ta_phan_tich_he_thong_dat_phong_khach_san.docx
+/Dac_ta_phan_tich_he_thong_dat_phong_khach_san_Phan_1_den_6.docx
