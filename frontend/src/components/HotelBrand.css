@@ -1,0 +1,41 @@
+.hotel-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  width: fit-content;
+  color: #f3efe5;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: .18em;
+  white-space: nowrap;
+}
+
+.hotel-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 37px;
+  height: 37px;
+  color: #dbc9a8;
+  font: 500 24px/1 'Playfair Display', Georgia, serif;
+  letter-spacing: -.07em;
+}
+
+.hotel-mark > span + span { margin-left: -.1em; }
+
+.hotel-brand-stacked { flex-direction: column; gap: 7px; }
+.hotel-brand-stacked .hotel-mark { width: 58px; height: 42px; font-size: 42px; }
+
+.hotel-brand:hover { color: #dbc9a8; }
+
+.hotel-brand:focus-visible {
+  outline: 2px solid #dbc9a8;
+  outline-offset: 5px;
+}
+
+@media (max-width: 560px) {
+  .hotel-brand { gap: 8px; font-size: 11px; }
+  .hotel-mark { width: 31px; height: 33px; font-size: 21px; }
+}

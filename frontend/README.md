@@ -14,6 +14,8 @@ pnpm dev
 
 Mở `http://localhost:5173`. Các ảnh phòng dùng URL ảnh Unsplash; cần kết nối Internet để tải ảnh. Nếu ảnh không tải được, giao diện hiện ảnh nền minh họa.
 
+Để hiện email lễ tân ở cuối trang, đặt `VITE_HOTEL_CONTACT_EMAIL` thành địa chỉ công khai của khách sạn trong `.env.local` và khởi động lại Vite.
+
 ## Luồng frontend
 
 ```text
