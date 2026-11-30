@@ -36,7 +36,7 @@ export function App(){
   };
   return <div id="top" className={mode==='customer'?'app-shell':'app-shell staff-mode'}>
     <header className="public-topbar"><HotelBrand onClick={() => setMode('customer')} />
-      {mode==='customer'?<nav className={`public-nav ${mobileMenu?'open':''}`}><a href="#rooms" onClick={()=>setMobileMenu(false)}>Phòng nghỉ</a><a href="#experience" onClick={()=>setMobileMenu(false)}>Về AN Hotel</a><a href="#footer" onClick={()=>setMobileMenu(false)}>Liên hệ</a></nav>:<div className="active-role-label"><span className="role-live-dot"/>{roleOptions.find(x=>x.role===mode)?.label} · KHÔNG GIAN DEMO</div>}
+      {mode==='customer'?<nav className={`public-nav ${mobileMenu?'open':''}`}><a href="#rooms" onClick={()=>setMobileMenu(false)}>Phòng nghỉ</a><a href="#experience" onClick={()=>setMobileMenu(false)}>Thông tin lưu trú</a><a href="#footer" onClick={()=>setMobileMenu(false)}>Liên hệ</a></nav>:<div className="active-role-label"><span className="role-live-dot"/>{roleOptions.find(x=>x.role===mode)?.label} · KHÔNG GIAN DEMO</div>}
       <div className="topbar-actions"><button className="language-control">VI <span>⌄</span></button>{mode==='customer'&&<button className="topbar-booking" onClick={()=>session?setBookingsOpen(true):setAuthOpen(true)}><Icon name="bag" size={16}/><span>Đặt phòng</span></button>}
         {session ? (
           <AccountMenu

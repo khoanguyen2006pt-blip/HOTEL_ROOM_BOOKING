@@ -12,21 +12,16 @@
 }
 
 .hotel-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-grid;
+  place-items: center;
   flex: none;
   width: 37px;
   height: 37px;
+  border: 1px solid #b8a681;
   color: #dbc9a8;
-  font: 500 24px/1 'Playfair Display', Georgia, serif;
-  letter-spacing: -.07em;
+  font: 500 17px/1 'Playfair Display', Georgia, serif;
+  letter-spacing: -.04em;
 }
-
-.hotel-mark > span + span { margin-left: -.1em; }
-
-.hotel-brand-stacked { flex-direction: column; gap: 7px; }
-.hotel-brand-stacked .hotel-mark { width: 58px; height: 42px; font-size: 42px; }
 
 .hotel-brand:hover { color: #dbc9a8; }
 
@@ -37,5 +32,5 @@
 
 @media (max-width: 560px) {
   .hotel-brand { gap: 8px; font-size: 11px; }
-  .hotel-mark { width: 31px; height: 33px; font-size: 21px; }
+  .hotel-mark { width: 33px; height: 33px; font-size: 15px; }
 }

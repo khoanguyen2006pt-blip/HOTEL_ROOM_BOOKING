@@ -1,41 +1,51 @@
 import { useRef } from 'react';
-import lobbyImage from '../assets/an-hotel-lobby.jpg';
 import { HotelBrand } from './HotelBrand';
 import { Icon } from './Icon';
-import './HotelAbout.css';
+import './StayInformation.css';
 
 const receptionPhone = { label: '+84 28 3822 8822', href: 'tel:+842838228822' };
 const configuredEmail = import.meta.env.VITE_HOTEL_CONTACT_EMAIL?.trim() ?? '';
 const contactEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configuredEmail) ? configuredEmail : '';
 
-export function HotelAbout() {
+export function StayInformation() {
   const policy = useRef<HTMLDialogElement>(null);
 
   return (
     <>
-      <section className="hotel-about" id="experience" aria-labelledby="hotel-about-title">
-        <div className="hotel-about-banner">
-          <img src={lobbyImage} width={2172} height={724} loading="lazy" decoding="async" alt="Ảnh minh họa sảnh lễ tân với quầy gỗ và sân trong" />
-          <div className="hotel-about-copy">
-            <h2 id="hotel-about-title">Về AN Hotel</h2>
-            <p>Một điểm dừng tại trung tâm Sài Gòn.</p>
-            <a className="hotel-about-cta" href="#rooms">Xem phòng <Icon name="arrow" size={19} /></a>
-          </div>
+      <section className="stay-information" id="experience" aria-labelledby="stay-title">
+        <div className="stay-information-heading">
+          <h2 id="stay-title">Trước khi đến</h2>
+          <a className="stay-text-link" href="#rooms">Về danh sách phòng <Icon name="arrow" size={17} /></a>
         </div>
-        <div className="hotel-stay-bar">
-          <ul className="hotel-stay-hours" aria-label="Giờ lưu trú">
-            <li><Icon name="clock" size={23} /><span>Nhận phòng từ <time dateTime="14:00">14:00</time></span></li>
-            <li><span>Trả phòng trước <time dateTime="12:00">12:00</time></span></li>
-          </ul>
-          <button className="stay-policy-button" type="button" aria-haspopup="dialog" onClick={() => policy.current?.showModal()}>
-            Chính sách lưu trú <Icon name="arrow" size={17} />
-          </button>
+
+        <div className="stay-card-grid">
+          <article className="stay-card">
+            <h3><Icon name="clock" size={24} /> Giờ lưu trú</h3>
+            <dl className="stay-hours">
+              <div><dt>Nhận phòng</dt><dd>Từ <time dateTime="14:00">14:00</time></dd></div>
+              <div><dt>Trả phòng</dt><dd>Trước <time dateTime="12:00">12:00</time></dd></div>
+            </dl>
+          </article>
+
+          <article className="stay-card">
+            <h3><Icon name="receipt" size={24} /> Chính sách lưu trú</h3>
+            <p>Xem điều kiện đặt phòng, hủy và trả phòng muộn.</p>
+            <button className="stay-policy-button" type="button" aria-haspopup="dialog" onClick={() => policy.current?.showModal()}>
+              Xem chính sách <Icon name="arrow" size={16} />
+            </button>
+          </article>
+
+          <article className="stay-card">
+            <h3><Icon name="headset" size={24} /> Hỗ trợ đặt phòng</h3>
+            <p>Trao đổi với lễ tân về kỳ lưu trú của bạn.</p>
+            <a className="stay-text-link" href="#footer-contact">Liên hệ lễ tân <Icon name="arrow" size={17} /></a>
+          </article>
         </div>
       </section>
 
       <footer className="hotel-footer" id="footer">
         <div className="hotel-footer-grid">
-          <HotelBrand stacked />
+          <HotelBrand />
           <address><span>18 Nguyễn Huệ, Quận 1</span><span>Thành phố Hồ Chí Minh</span></address>
           <address id="footer-contact">
             <a href={receptionPhone.href}>{receptionPhone.label}</a>

@@ -6,7 +6,7 @@ import { RoomCard } from '../components/RoomCard';
 import { RoomDetailDialog } from '../components/RoomDetailDialog';
 import { BookingSheet } from '../components/BookingSheet';
 import { Icon } from '../components/Icon';
-import { HotelAbout } from '../components/HotelAbout';
+import { StayInformation } from '../components/StayInformation';
 import type { Room } from '../types/domain';
 import type { SessionUser } from '../api/authApi';
 import './CustomerHome.css';
@@ -86,7 +86,7 @@ export function CustomerHome({user,onNeedAuth,onToast}:{user:SessionUser|null;on
       {(!criteria.checkIn || !criteria.checkOut) && <p className="room-results-hint">Chọn ngày nhận và trả phòng để xem phòng phù hợp.</p>}
       <div className="collection-footnote"><span>GIÁ ĐÃ BAO GỒM THUẾ VÀ PHÍ</span></div>
     </section>
-    <HotelAbout />
+    <StayInformation />
     {selected.length>0&&<div className="selection-dock"><div><span className="selection-count">{String(selected.length).padStart(2,'0')}</span><div><b>{selectedRooms.map(room=>room.name).join(' + ')}</b><span>{selected.length} / {criteria.rooms} PHÒNG ĐÃ CHỌN</span></div></div><button onClick={startBooking}>Tiếp tục đặt phòng <Icon name="arrow" size={17}/></button></div>}
     {detail&&<RoomDetailDialog room={detail} onClose={()=>setDetail(null)} onSelect={()=>{toggle(detail.id);setDetail(null)}}/>}
     {showBooking&&user&&<BookingSheet rooms={selectedRooms} criteria={criteria} user={user} onClose={()=>setShowBooking(false)} onSuccess={booking=>{onToast(`Đặt phòng ${booking.code} đã xác nhận (mô phỏng).`);setSelected([])}}/>}
