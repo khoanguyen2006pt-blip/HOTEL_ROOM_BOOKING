@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { SearchCriteria } from '../types/domain';
 import { Icon } from './Icon';
+import { hotelToday } from '../services/stayDates';
 
 type SearchBarProps = {
   value: SearchCriteria;
@@ -19,7 +20,7 @@ export function SearchBar({ value, onChange, onSearch }: SearchBarProps) {
     <form className="search-panel" aria-label="Tìm phòng" onSubmit={event => { event.preventDefault(); if (!datesOutOfOrder) onSearch(); }}>
       <div className="search-item">
         <label className="search-label" htmlFor={`${formId}-arrival`}><Icon name="calendar" size={16} /> Nhận phòng</label>
-        <input id={`${formId}-arrival`} type="date" value={value.checkIn} onChange={event => update('checkIn', event.target.value)} aria-describedby={`${formId}-arrival-time`} required />
+        <input id={`${formId}-arrival`} type="date" min={hotelToday()} value={value.checkIn} onChange={event => update('checkIn', event.target.value)} aria-describedby={`${formId}-arrival-time`} required />
         <small id={`${formId}-arrival-time`}>Từ 14:00</small>
       </div>
       <div className="search-item">
@@ -43,7 +44,7 @@ export function SearchBar({ value, onChange, onSearch }: SearchBarProps) {
         </select>
       </div>
       <div className="search-item">
-        <label className="search-label" htmlFor={`${formId}-quantity`}><Icon name="bed" size={16} /> Số phòng</label>
+        <label className="search-label" htmlFor={`${formId}-quantity`}><Icon name="bed" size={16} /> Số phòng cần tìm</label>
         <select id={`${formId}-quantity`} value={value.rooms} onChange={event => update('rooms', Number(event.target.value))}>
           {[1, 2, 3, 4].map(count => <option key={count} value={count}>{count} phòng</option>)}
         </select>

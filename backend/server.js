@@ -46,7 +46,38 @@ app.post('/api/bookings',requireAuth,asyncRoute(async(req,res)=>{
 app.get('/api/bookings/mine',requireAuth,asyncRoute(async(req,res)=>{const r=await pool.query(`SELECT b.id,b.booking_code,b.check_in,b.check_out,b.guest_count,b.total_amount,b.deposit_amount,b.status,b.confirmed_at,b.payment_deadline,b.created_at,r.name AS room_name FROM bookings b JOIN rooms r ON r.id=b.room_id WHERE b.customer_id=$1 ORDER BY b.created_at DESC`,[req.user.sub]);res.json({bookings:r.rows.map(b=>({id:Number(b.id),code:b.booking_code,room:b.room_name,checkIn:b.check_in,checkOut:b.check_out,guestCount:b.guest_count,total:Number(b.total_amount),deposit:Number(b.deposit_amount),status:b.status,confirmedAt:b.confirmed_at,paymentDeadline:b.payment_deadline,createdAt:b.created_at}))})}));
 app.post('/api/bookings/:id/cancel',requireAuth,asyncRoute(async(req,res)=>{const c=await pool.connect();try{await c.query('BEGIN');const f=await c.query('SELECT * FROM bookings WHERE id=$1 AND customer_id=$2 FOR UPDATE',[req.params.id,req.user.sub]);const b=f.rows[0];if(!b){await c.query('ROLLBACK');return res.status(404).json({error:'Không tìm thấy đặt phòng.'})}if(!['requested','awaiting_payment','confirmed'].includes(b.status)){await c.query('ROLLBACK');return res.status(409).json({error:'Trạng thái đặt phòng hiện tại không thể hủy.'})}let refund=0;if(b.status==='confirmed'||b.status==='awaiting_payment'){const hours=(Date.now()-new Date(b.confirmed_at).getTime())/3600000;refund=hours<=24?100:hours<=48?50:0}const changed=await c.query(`UPDATE bookings SET status='cancelled',cancelled_at=NOW(),refund_percent=$2 WHERE id=$1 RETURNING booking_code,status,refund_percent`,[b.id,refund]);await c.query('INSERT INTO audit_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,$2,$3,$4,$5)',[req.user.sub,'booking.cancelled','booking',b.id,JSON.stringify({refundPercent:refund})]);await c.query('COMMIT');res.json({booking:{code:changed.rows[0].booking_code,status:changed.rows[0].status,refundPercent:Number(changed.rows[0].refund_percent)},message:'Đã ghi nhận yêu cầu hủy. Hoàn tiền (nếu có) cần được xử lý theo phương thức thanh toán.'})}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}));
 app.get('/api/staff/bookings',requireAuth,allowRoles('admin','receptionist'),asyncRoute(async(_req,res)=>{const r=await pool.query(`SELECT b.id,b.booking_code,b.check_in,b.check_out,b.guest_count,b.total_amount,b.status,b.created_at,u.full_name,u.email,u.phone,r.name AS room_name FROM bookings b JOIN users u ON u.id=b.customer_id JOIN rooms r ON r.id=b.room_id ORDER BY b.created_at DESC LIMIT 200`);res.json({bookings:r.rows})}));
-app.post('/api/staff/bookings/:id/confirm',requireAuth,allowRoles('admin','receptionist'),asyncRoute(async(req,res)=>{const r=await pool.query(`UPDATE bookings SET status='awaiting_payment',confirmed_at=NOW(),payment_deadline=NOW()+INTERVAL '24 hours' WHERE id=$1 AND status='requested' RETURNING id,booking_code,status,confirmed_at,payment_deadline,total_amount,deposit_amount`,[req.params.id]);if(!r.rowCount)return res.status(409).json({error:'Không tìm thấy yêu cầu hoặc yêu cầu không còn chờ xác nhận.'});const b=r.rows[0];await pool.query('INSERT INTO audit_logs(actor_id,action,entity_type,entity_id) VALUES($1,$2,$3,$4)',[req.user.sub,'booking.confirmed','booking',b.id]);res.json({booking:{id:Number(b.id),code:b.booking_code,status:b.status,confirmedAt:b.confirmed_at,paymentDeadline:b.payment_deadline,total:Number(b.total_amount),deposit:Number(b.deposit_amount)},message:'Đã xác nhận. Khách cần thanh toán trong 24 giờ.'})}));
+app.post('/api/staff/bookings/:id/confirm',requireAuth,allowRoles('admin','receptionist'),asyncRoute(async(req,res)=>{
+  if (!/^\d+$/.test(req.params.id) || !Number.isSafeInteger(Number(req.params.id))) return res.status(400).json({error:'Mã đơn không hợp lệ.'});
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [room] } = await client.query(`SELECT r.id,r.total_units,r.active FROM rooms r
+      JOIN bookings b ON b.room_id=r.id WHERE b.id=$1 FOR UPDATE OF r`, [req.params.id]);
+    const { rows: [booking] } = await client.query("SELECT * FROM bookings WHERE id=$1 AND status='requested' FOR UPDATE", [req.params.id]);
+    if (!room?.active || !booking) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({error:'Yêu cầu không còn chờ xác nhận hoặc phòng đã ngừng hoạt động.'});
+    }
+    const { rows: [count] } = await client.query(`SELECT COUNT(*)::int AS used FROM bookings WHERE room_id=$1
+      AND status IN ('awaiting_payment','confirmed','checked_in') AND check_in < $3::date AND check_out > $2::date
+      AND (status <> 'awaiting_payment' OR payment_deadline > NOW())`, [room.id,booking.check_in,booking.check_out]);
+    if (count.used >= room.total_units) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({error:'Phòng vừa hết chỗ trong khoảng ngày đã chọn.'});
+    }
+    const { rows: [updated] } = await client.query(`UPDATE bookings SET status='awaiting_payment',confirmed_at=NOW(),
+      payment_deadline=NOW()+INTERVAL '24 hours' WHERE id=$1 RETURNING *`, [booking.id]);
+    await client.query('INSERT INTO audit_logs(actor_id,action,entity_type,entity_id) VALUES($1,$2,$3,$4)',
+      [req.user.sub,'booking.confirmed','booking',booking.id]);
+    await client.query('COMMIT');
+    res.json({booking:{id:Number(updated.id),code:updated.booking_code,status:updated.status,confirmedAt:updated.confirmed_at,
+      paymentDeadline:updated.payment_deadline,total:Number(updated.total_amount),deposit:Number(updated.deposit_amount)},
+      message:'Đã xác nhận. Khách cần thanh toán trong 24 giờ.'});
+  } catch (cause) {
+    await client.query('ROLLBACK');
+    throw cause;
+  } finally { client.release(); }
+}));
 app.post('/api/payments/checkout',requireAuth,asyncRoute(async(req,res)=>{const r=await pool.query('SELECT id,status,deposit_amount,payment_deadline FROM bookings WHERE id=$1 AND customer_id=$2',[req.body?.bookingId,req.user.sub]);if(!r.rowCount)return res.status(404).json({error:'Không tìm thấy đặt phòng.'});if(r.rows[0].status!=='awaiting_payment'||new Date(r.rows[0].payment_deadline)<new Date())return res.status(409).json({error:'Đặt phòng chưa được xác nhận hoặc đã hết hạn thanh toán.'});res.status(501).json({error:'Chưa cấu hình cổng thanh toán. Cần đăng ký nhà cung cấp và xác minh webhook trước khi thu tiền thật.',depositAmount:Number(r.rows[0].deposit_amount)})}));
 app.use('/api',(_req,res)=>res.status(404).json({error:'Không tìm thấy API.'}));app.use((error,_req,res,_next)=>{console.error(error);res.status(500).json({error:'Có lỗi máy chủ. Vui lòng thử lại sau.'})});
 const server=app.listen(PORT,()=>console.log(`Maison An API đang chạy tại http://localhost:${PORT}`));async function shutdown(){server.close(async()=>{await pool.end();process.exit(0)})}process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);

@@ -1,34 +1,24 @@
-# Backend đặt phòng Maison An
+# AN Hotel API v2.1
 
-Backend Node.js/Express + PostgreSQL, phục vụ giao diện `../frontend-demo`. Đây là bản nền học tập để chạy luồng phòng, tài khoản và yêu cầu đặt phòng. Cần cấu hình nhà cung cấp thanh toán, email/SMS, hóa đơn điện tử và quy trình hoàn tiền thật trước khi đưa vào vận hành.
+Backend Express tổ chức theo module trong một tiến trình. Dùng SQLite với khóa ghi giao dịch để chạy một khách sạn trên một máy chủ demo. Cần Node.js 22.13 trở lên.
 
-## Chạy ở máy cá nhân
+- `v2/auth.js` xác thực mật khẩu bằng scrypt, phát hành cookie `HttpOnly` có thời hạn và thu hồi phiên khi đăng xuất.
+- `v2/bookings.js` kiểm tồn phòng thật theo khoảng ngày, giữ nhóm phòng, cố định giá và tính điều kiện hoàn.
+- `v2/payments.js` xử lý giao dịch thử và tiền tại quầy. Cùng một kết quả thành công chỉ được ghi nhận một lần.
+- `v2/stays.js` kiểm tra nhận phòng, bàn giao, vệ sinh, dịch vụ, chốt hóa đơn và số dư.
+- `v2/notifications.js` đọc danh sách đơn đã thanh toán cần lễ tân xử lý và lưu trạng thái đọc thông báo của khách.
+- `v2/db.js` tạo bảng, lưu dữ liệu, kiểm tra ràng buộc và ghi nhật ký.
 
-1. Cài Node.js 20+ và PostgreSQL; tạo database tên `maison_an`.
-2. Trong thư mục `backend`, sao chép `.env.example` thành `.env`, sửa `DATABASE_URL`, đặt `JWT_SECRET` ngẫu nhiên dài tối thiểu 32 ký tự.
-3. Chạy `npm install`.
-4. Chạy `npm run db:init` để tạo bảng và nạp ba loại phòng minh họa.
-5. Chạy `npm start`, sau đó mở `http://localhost:3000`.
-6. Tạo admin bằng `npm run admin:create -- admin@example.com "MatKhauDaiHon12KyTu" "Quản trị viên" "0900000000"`.
+Dùng `npm run demo:setup` để tạo tài khoản nhân viên với mật khẩu ngẫu nhiên và một lượt lưu trú minh họa. `npm run dev` mở API ở `127.0.0.1:3001` với chế độ thử. Tệp mặc định của chế độ này là `.local/an-hotel-demo.sqlite`. Tài khoản mẫu lưu tại `.local/demo-accounts.txt`. Hai tệp này chỉ dùng trên máy trình diễn.
 
-## API chính
+Để cấp hoặc cấp lại mật khẩu tài khoản nhân viên trên máy demo:
 
-| Phương thức | Đường dẫn | Quyền | Mục đích |
-|---|---|---|---|
-| POST | `/api/auth/register` | Công khai | Tạo tài khoản khách |
-| POST | `/api/auth/login` | Công khai | Đăng nhập, nhận JWT |
-| GET | `/api/rooms?checkIn=YYYY-MM-DD&checkOut=YYYY-MM-DD&guests=2` | Công khai | Danh sách phòng còn chỗ |
-| POST | `/api/bookings` | Khách đăng nhập | Gửi yêu cầu đặt phòng |
-| GET | `/api/bookings/mine` | Khách đăng nhập | Xem đặt phòng của mình |
-| POST | `/api/bookings/:id/cancel` | Chủ đặt phòng | Hủy và tính tỷ lệ hoàn theo mốc xác nhận |
-| GET | `/api/staff/bookings` | Lễ tân/Admin | Xem danh sách yêu cầu |
-| POST | `/api/staff/bookings/:id/confirm` | Lễ tân/Admin | Xác nhận và tạo hạn cọc 24 giờ |
-| POST | `/api/payments/checkout` | Chủ đặt phòng | Điểm dự kiến tích hợp; hiện trả 501, không thu tiền |
+```powershell
+npm run staff:create -- --demo receptionist letan@example.test "Lễ tân AN"
+```
 
-## Quy tắc và giới hạn
+Khi dựng môi trường triển khai, `npm start` chạy API và phục vụ thư mục `frontend/dist` nếu đã build. Với `NODE_ENV=production`, cần đặt `AN_PUBLIC_ORIGIN` là origin HTTPS, đặt `AN_DB_PATH` trỏ đến cơ sở dữ liệu riêng và cấu hình reverse proxy HTTPS. Phiên bản này chưa có nhà cung cấp thanh toán. Giữ chỗ online, xác nhận giao dịch thử và từ chối kèm hoàn tiền thử chỉ dùng trong chế độ demo. Khoản hoàn thử có mã đối soát, được ghi vào SQLite. Hóa đơn hiện lưu nội bộ.
 
-- `requested` chưa giữ tồn phòng; sau xác nhận, `awaiting_payment` giữ phòng đến hạn 24 giờ. Cần bổ sung tác vụ nền đổi đặt phòng quá hạn sang `expired` khi vận hành.
-- Tỷ lệ hủy tính từ `confirmed_at`: ≤24 giờ 100%, >24 đến 48 giờ 50%, sau 48 giờ 0%. API chỉ ghi nhận tỷ lệ, chưa gọi cổng hoàn tiền.
-- Tiền đặt cọc hiện bằng tổng tiền phòng vì chưa có tỷ lệ cọc được xác nhận. Điều chỉnh công thức sau khi chốt chính sách.
-- Chưa tích hợp giấy tờ tùy thân, dịch vụ, hóa đơn điện tử, email/SMS, check-in/out và phụ phí. Đây là các module cần bổ sung theo đặc tả.
-- Trước khi triển khai Internet cần HTTPS, giới hạn CORS theo domain, quản lý secrets, sao lưu database, bảo vệ dữ liệu cá nhân và kiểm tra bảo mật.
+## Backend PostgreSQL cũ
+
+`npm run start:legacy` chạy bản Express cũ với PostgreSQL và giao diện `frontend-demo`. Bản này dùng luồng yêu cầu một phòng và thanh toán sau khi lễ tân xác nhận. Chuẩn bị `DATABASE_URL`, `JWT_SECRET` và chạy `npm run db:init` trước khi sử dụng.

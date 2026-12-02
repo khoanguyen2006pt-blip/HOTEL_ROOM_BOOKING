@@ -1,0 +1,72 @@
+.an-booking-summary {
+  padding: 20px;
+  background: #191817;
+  border: 1px solid #3d392f;
+  border-radius: 13px;
+  color: #f2eee3;
+  min-width: 0;
+}
+.an-booking-summary h2 { margin: 0 0 15px; font-size: 21px; line-height: 1.2; }
+.an-summary-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.an-summary-dates dt, .an-summary-dates small { color: #b9b6a8; font-size: 11px; }
+.an-summary-dates dd { margin: 3px 0 0; font-variant-numeric: tabular-nums; }
+.an-summary-dates small { display: block; margin-top: 2px; }
+.an-summary-count, .an-summary-empty { color: #c8c2b3; font-size: 12px; }
+.an-summary-count { margin: 13px 0; }
+.an-summary-empty { margin: 0; padding: 14px 0; border-top: 1px solid #3a382f; }
+.an-booking-summary ul { padding: 0; margin: 0; list-style: none; border-top: 1px solid #3a382f; }
+.an-booking-summary li { display: flex; justify-content: space-between; gap: 7px; padding: 9px 0; }
+.an-booking-summary li span { display: block; margin-top: 3px; font-size: 12px; color: #d2c5aa; }
+.an-summary-remove {
+  display: grid; place-items: center; flex: none; align-self: center;
+  width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: #c9bfae; cursor: pointer;
+  transition: background-color .18s, color .18s;
+}
+.an-summary-remove:hover { background: #382e22; color: #f2ddbb; }
+.an-summary-remove:focus-visible { outline: 2px solid #edd7b0; outline-offset: 2px; }
+@media (pointer: coarse) {
+  .an-summary-remove { width: 44px; height: 44px; }
+}
+.an-summary-total { display: flex; align-items: baseline; justify-content: space-between; gap: 9px; border-top: 1px solid #3a382f; padding-top: 13px; font-size: 13px; }
+.an-summary-total strong { color: #ead6ad; font-size: 20px; white-space: nowrap; }
+.an-booking-summary--expanded {
+  padding: clamp(13px, 2.6vw, 24px); border-color: #4b4336; background: #191815;
+}
+.an-booking-summary--expanded h2 { margin-bottom: 20px; font-size: clamp(21px, 2.6vw, 28px); }
+.an-booking-summary--expanded .an-summary-dates { gap: 13px; }
+.an-booking-summary--expanded .an-summary-dates :is(dt, small) { font-size: 13px; }
+.an-booking-summary--expanded .an-summary-dates dd { margin-top: 5px; font-size: 18px; font-weight: 600; }
+.an-booking-summary--expanded .an-summary-dates small { margin-top: 4px; font-weight: 400; }
+.an-booking-summary--expanded .an-summary-dates small::first-letter { text-transform: uppercase; }
+.an-booking-summary--expanded .an-summary-count { margin: 20px 0 16px; color: #e2dace; font-size: 14px; }
+.an-booking-summary--expanded li { align-items: baseline; flex-wrap: wrap; gap: 4px 10px; padding: 12px 0; }
+.an-booking-summary--expanded li span { margin-top: 0; font-size: 14px; color: #e2dace; }
+.an-booking-summary--expanded li div strong + span { margin-top: 3px; }
+.an-booking-summary--expanded .an-summary-total { flex-wrap: wrap; padding-top: 16px; font-size: 15px; }
+.an-booking-summary--expanded .an-summary-total strong { margin-left: auto; font-size: clamp(21px, 2.7vw, 29px); }
+.an-booking-summary .an-summary-room-previews {
+  display: grid; gap: 11px; padding-bottom: 15px; margin-bottom: 15px;
+  border-top: 0; border-bottom: 1px solid #514737;
+}
+.an-booking-summary .an-summary-room-previews li { align-items: center; flex-wrap: nowrap; justify-content: flex-start; gap: 13px; padding: 0; }
+.an-summary-room-previews img {
+  display: block; flex: 0 0 auto; width: clamp(62px, 9vw, 115px); aspect-ratio: 1.7;
+  object-fit: cover; border-radius: 9px; background: #2a251e;
+}
+.an-summary-room-previews strong { font-size: clamp(15px, 1.6vw, 18px); }
+.an-booking-summary .an-summary-room-previews span { font-size: 13px; }
+.an-summary-room-previews ~ .an-summary-total { margin-top: 17px; }
+.an-summary-continue {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; min-height: 44px; margin-top: 14px; padding: 9px 16px;
+  border: 1px solid #d8bb8b; border-radius: 9px;
+  background: #dfc79e; color: #241b11; font-size: 14px; font-weight: 700; cursor: pointer;
+  transition: background-color .18s, border-color .18s;
+}
+.an-summary-continue:hover:enabled { background: #efdab3; border-color: #e9cfa2; }
+.an-summary-continue:disabled { background: #302a21; border-color: #514433; color: #ac9c82; cursor: not-allowed; }
+.an-summary-continue:focus-visible { outline: 2px solid #edd7b0; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .an-summary-continue, .an-summary-remove { transition: none; }
+}

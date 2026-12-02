@@ -1,69 +1,361 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useStaffWorkspace } from '../hooks/useStaffWorkspace';
-import { staffService } from '../services/staffService';
+import { useEffect, useRef, useState } from 'react';
+import { BookingRejection } from '../components/BookingRejection';
 import { CounterBookingDialog } from '../components/CounterBookingDialog';
 import { HotelMark } from '../components/HotelBrand';
-import type { Role, Booking, BookingRoom } from '../types/domain';
 import { Icon } from '../components/Icon';
-type Panel='overview'|'bookings'|'housekeeping'|'settlement'|'rooms'|'services'|'team'|'audit';
-const money=(n:number)=>new Intl.NumberFormat('vi-VN').format(n);
-const stateLabel:Record<string,string>={PENDING_PAYMENT:'Chờ thanh toán',CONFIRMED:'Đã xác nhận',IN_PROGRESS:'Đang lưu trú',COMPLETED:'Hoàn tất',CANCELLED:'Đã hủy',NO_SHOW:'No-show'};
-const panelNames:Record<Panel,string>={overview:'Tổng quan',bookings:'Đặt phòng',housekeeping:'Buồng phòng',settlement:'Quyết toán',rooms:'Phòng & giá',services:'Dịch vụ',team:'Tài khoản',audit:'Nhật ký'};
-const panelIcons:Record<Panel,Parameters<typeof Icon>[0]['name']>={overview:'grid',bookings:'calendar',housekeeping:'clean',settlement:'receipt',rooms:'bed',services:'sparkle',team:'users',audit:'eye'};
-const allPanels:Panel[]=['overview','bookings','housekeeping','settlement','rooms','services','team','audit'];
-function canSee(role:Role,panel:Panel){if(role==='housekeeping')return ['housekeeping','services'].includes(panel);if(role==='receptionist')return ['overview','bookings','settlement','housekeeping','services'].includes(panel);return true}
-export function StaffConsole({role,onToast}:{role:Role;onToast:(text:string)=>void}){
-  const {bookings,busy,error,act,housekeeping,inspect,refresh}=useStaffWorkspace();
-  const [panel,setPanel]=useState<Panel>(role==='housekeeping'?'housekeeping':'overview');
-  const [chosen,setChosen]=useState('b2'),[serviceName,setServiceName]=useState(''),[serviceAmount,setServiceAmount]=useState(''),[serviceRows,setServiceRows]=useState([{room:'D-12',name:'Bữa sáng tại phòng',amount:320000,time:'08:42'},{room:'E-03',name:'Giặt ủi',amount:180000,time:'09:15'}]);
-  const [checkedInvoices,setCheckedInvoices]=useState<Record<string,boolean>>({}),[collected,setCollected]=useState<Record<string,boolean>>({});
-  const [counterOpen,setCounterOpen]=useState(false);
-  useEffect(()=>{setPanel(role==='housekeeping'?'housekeeping':'overview')},[role]);
-  const visible=allPanels.filter(p=>canSee(role,p));
-  const active=bookings.find(b=>b.id===chosen)||bookings.find(b=>b.status==='IN_PROGRESS')||bookings[0];
-  const bookingRows=useMemo(()=>bookings.filter(b=>b.status!=='COMPLETED'&&b.status!=='CANCELLED'),[bookings]);
-  const releaseReady=!!active&&active.rooms.every(room=>room.status==='RELEASED'||room.status==='CLOSED');
-  const inspectionReady=!!active&&active.rooms.filter(room=>room.status==='RELEASED').every(room=>room.inspectionComplete);
-  const invoiceReady=releaseReady&&inspectionReady;
-  const panelTitle:Record<Panel,{title:string;caption:string}>={overview:{title:'Chào buổi sáng, AN.',caption:'Đây là những gì đang diễn ra tại khách sạn hôm nay.'},bookings:{title:'Quản lý đặt phòng',caption:'Theo dõi yêu cầu, giữ chỗ và các lượt lưu trú tại một nơi.'},housekeeping:{title:'Tình trạng phòng',caption:'Cập nhật vệ sinh thực tế và xác nhận kiểm tra sau bàn giao.'},settlement:{title:'Quyết toán Folio',caption:'Kiểm tra điều kiện, chốt hóa đơn và thu số dư còn lại.'},rooms:{title:'Phòng & bảng giá',caption:'Danh mục phòng, sức chứa và giá tham khảo theo loại phòng.'},services:{title:'Dịch vụ phát sinh',caption:'Ghi dịch vụ vào đúng lượt phòng đang sử dụng.'},team:{title:'Tài khoản nhân viên',caption:'Vai trò được gán bởi quản trị viên và kiểm tra ở API.'},audit:{title:'Nhật ký hoạt động',caption:'Các thao tác vận hành quan trọng được lưu để đối chiếu.'}};
-  const addService=async(e:FormEvent)=>{e.preventDefault();try{await staffService.saveService('D-12',serviceName,Number(serviceAmount));setServiceRows(prev=>[{room:'D-12',name:serviceName,amount:Number(serviceAmount),time:new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})},...prev]);setServiceName('');setServiceAmount('');onToast('Đã ghi nhận dịch vụ trong lượt phòng.')}catch(err){onToast(err instanceof Error?err.message:'Không lưu được dịch vụ.')}};
-  const setPanelBy=(next:Panel)=>setPanel(next);
-  const doAction=async(id:string,action:Parameters<typeof act>[1],success:string)=>{await act(id,action);onToast(success)};
-  const roomTasks:(BookingRoom&{bookingCode:string;guest:string;bookingId:string})[]=bookings.flatMap(booking=>booking.rooms.map(room=>({...room,bookingCode:booking.code,guest:booking.customer,bookingId:booking.id}))).filter(room=>room.status==='RELEASED'||(room.occupancy==='VACANT'&&room.housekeeping!=='CLEAN'));
-  return <main className="staff-shell">
-    <aside className="staff-sidebar"><div className="console-brand"><HotelMark /><span>AN HOTEL<small>OPERATIONS</small></span></div><div className="property-switch"><span className="property-avatar">A</span><div><b>AN HOTEL · SAIGON</b><small>Khách sạn đơn lẻ</small></div><Icon name="chevron" size={15}/></div><div className="sidebar-caption">KHÔNG GIAN LÀM VIỆC</div><nav>{visible.map(item=><button key={item} className={panel===item?'active':''} onClick={()=>setPanelBy(item)}><Icon name={panelIcons[item]} size={18}/><span>{panelNames[item]}</span>{item==='bookings'&&<i className="nav-count">03</i>}</button>)}</nav><div className="sidebar-bottom"><div className="sidebar-help"><Icon name="shield"/><div><b>Dữ liệu mẫu</b><span>Giao diện đang ở chế độ demo</span></div></div><button className="profile-button"><span className="profile-initial">{role==='manager'?'M':role==='housekeeping'?'H':'L'}</span><span><b>{role==='manager'?'Quản lý hệ thống':role==='housekeeping'?'Nhân viên buồng phòng':'Lễ tân AN'}</b><small>{role==='manager'?'Administrator / Manager':role==='housekeeping'?'Housekeeping Staff':'Receptionist'}</small></span><Icon name="more" size={17}/></button></div></aside>
-    <section className="staff-content"><header className="console-topbar"><div className="breadcrumb"><span>AN HOTEL</span><i>/</i><b>{panelNames[panel]}</b></div><div className="console-top-actions"><span className="system-live"><i/>HỆ THỐNG HOẠT ĐỘNG</span><button className="console-icon" aria-label="Thông báo"><Icon name="bell"/><i/></button><button className="date-chip"><Icon name="calendar" size={15}/>{new Date().toLocaleDateString('vi-VN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'})}</button></div></header>
-      <div className="console-page-heading"><div><span className="eyebrow"><i/> {panel==='overview'?'THỨ HAI · CA SÁNG':'TRUNG TÂM VẬN HÀNH'}</span><h1>{panelTitle[panel].title}</h1><p>{panelTitle[panel].caption}</p></div><div className="heading-actions"><button className="outline-button" onClick={()=>void refresh()}><Icon name="refresh" size={16}/> Làm mới</button>{(panel==='overview'||panel==='bookings')&&role!=='housekeeping'&&<button className="button-primary compact" onClick={()=>setCounterOpen(true)}><Icon name="plus" size={16}/> Đặt tại quầy</button>}</div></div>
-      {error&&<div className="inline-error">{error}</div>}
-      {panel==='overview'&&<Overview bookings={bookings} busy={busy} onOpenBookings={()=>setPanel('bookings')} onSelect={id=>{setChosen(id);setPanel('settlement')}}/>}
-      {panel==='bookings'&&<BookingsTable bookings={bookingRows} onChoose={id=>{setChosen(id);setPanel('settlement')}} onAction={doAction}/>}
-      {panel==='housekeeping'&&<Housekeeping roomTasks={roomTasks} onSet={housekeeping} onInspect={inspect} onToast={onToast}/>}
-      {panel==='services'&&(role==='manager'?<ServiceCatalog/>:<ServicesPanel rows={serviceRows} name={serviceName} amount={serviceAmount} setName={setServiceName} setAmount={setServiceAmount} onSubmit={addService} role={role}/>)}
-      {panel==='settlement'&&<SettlementPanel bookings={bookingRows} active={active} chosen={chosen} setChosen={setChosen} invoiceReady={invoiceReady} releaseReady={releaseReady} inspectionReady={inspectionReady} invoiceDone={!!checkedInvoices[active?.id||'']} paid={!!collected[active?.id||'']} onFinalize={()=>{if(!invoiceReady){onToast('Chưa thể chốt: cần bàn giao toàn bộ phòng và hoàn tất kiểm tra buồng phòng.');return}setCheckedInvoices(p=>({...p,[active!.id]:true}));onToast('Hóa đơn đã được chốt. Mọi khoản phí hiện tại đã khóa.')}} onCollect={()=>{if(!checkedInvoices[active?.id||''])return;setCollected(p=>({...p,[active!.id]:true}));onToast('Đã ghi nhận thanh toán tại quầy (mô phỏng).')}} onComplete={()=>{if(!collected[active?.id||''])return;void doAction(active!.id,'complete-checkout','Lượt trả phòng đã hoàn tất (mô phỏng).')}}/>}
-      {panel==='rooms'&&<RoomsPanel/>}{panel==='team'&&<TeamPanel/>}{panel==='audit'&&<AuditPanel/>}
-      <footer className="console-footer"><span>AN HOTEL MANAGEMENT SYSTEM <i>·</i> FRONTEND PREVIEW</span><span>HỖ TRỢ VẬN HÀNH <b>× 204</b></span></footer>
-    </section>
-    {counterOpen&&<CounterBookingDialog onClose={()=>setCounterOpen(false)} onDone={message=>{onToast(message);void refresh()}}/>}
-  </main>
+import { useStaffWorkspace } from '../hooks/useStaffWorkspace';
+import { bookingService } from '../services/bookingService';
+import { staffService } from '../services/staffService';
+import { roomAvailabilityLabels, type Booking, type BookingRoom, type BookingStatus, type HousekeepingStatus, type InventoryRoom, type Role, type StayAction } from '../types/domain';
+import './StaffWorkspace.css';
+
+const money = (amount: number) => new Intl.NumberFormat('vi-VN').format(amount) + ' ₫';
+const when = (value: string) => new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+const stayDate = (date: string) => date.split('-').reverse().join('/');
+const statuses: Record<BookingStatus, string> = {
+  PENDING_PAYMENT: 'Chờ thanh toán', PENDING_APPROVAL: 'Chờ lễ tân xác nhận', CONFIRMED: 'Đã xác nhận', IN_PROGRESS: 'Đang lưu trú',
+  COMPLETED: 'Đã hoàn tất', CANCELLED: 'Đã hủy', REJECTED: 'Đã từ chối', NO_SHOW: 'Không đến', EXPIRED: 'Hết hạn',
+};
+const roomStates: Record<BookingRoom['status'], string> = {
+  HELD: 'Đang giữ', CONFIRMED: 'Chờ nhận', CHECKED_IN: 'Đang sử dụng', RELEASED: 'Đã nhận lại phòng', CLOSED: 'Đã đóng',
+};
+const cleaning: Record<HousekeepingStatus, string> = { CLEAN: 'Đã dọn', CLEANING: 'Đang dọn', DIRTY: 'Cần dọn' };
+const panelOptions = {
+  overview: ['Tổng quan', 'chart'], bookings: ['Đặt phòng', 'calendar'],
+  settlement: ['Quyết toán', 'receipt'], rooms: ['Quản lý phòng', 'bed'], services: ['Dịch vụ phát sinh', 'sparkle'],
+  team: ['Tài khoản nhân viên', 'users'], audit: ['Nhật ký', 'eye'],
+} as const;
+type Panel = keyof typeof panelOptions;
+type StaffRole = Exclude<Role, 'customer'>;
+type Assignment = { booking: Booking; room: BookingRoom };
+type ResolveService = (booking: Booking, requestId: string, status: 'ACCEPTED' | 'DECLINED') => void;
+const assignments = (bookings: Booking[]): Assignment[] => bookings.flatMap(booking => booking.rooms.map(room => ({ booking, room })));
+const at = (date: string, time: string) => Date.parse(`${date}T${time}:00+07:00`);
+
+export function StaffConsole({ role, onToast, noticeBooking, sandboxPayments }: {
+  role: StaffRole; onToast: (message: string) => void; noticeBooking: { id: string } | null; sandboxPayments: boolean;
+}) {
+  const workspace = useStaffWorkspace(role, noticeBooking?.id);
+  const { bookings, rooms, accounts, audit, busy, error, run } = workspace;
+  const [panel, setPanel] = useState<Panel>('overview');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [chosen, setChosen] = useState('');
+  const [counterOpen, setCounterOpen] = useState(false);
+  const [filter, setFilter] = useState<BookingStatus | 'all'>('all');
+  const panels: Panel[] = ['overview', 'bookings', 'rooms', 'settlement', 'services', ...(role === 'manager' ? ['team', 'audit'] as const : [])];
+  const visibleBookings = bookings.filter(booking => filter === 'all' || booking.status === filter);
+  const awaitingInspection = assignments(bookings).filter(({ room }) => room.status === 'RELEASED' && !room.inspectionComplete);
+  const active = bookings.find(booking => booking.id === chosen)
+    ?? (chosen ? undefined : bookings.find(booking => booking.status === 'IN_PROGRESS') ?? bookings[0]);
+
+  useEffect(() => {
+    if (!noticeBooking) return;
+    setChosen(noticeBooking.id);
+    setPanel('settlement');
+    const frame = requestAnimationFrame(() => heading.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [noticeBooking]);
+
+  async function perform(operation: () => Promise<unknown>, message: string) {
+    const result = await run(operation);
+    if (result) onToast(message);
+    return result;
+  }
+
+  function action(booking: Booking, name: StayAction, payload: unknown, message: string) {
+    return perform(() => staffService.act(booking.id, name, payload), message);
+  }
+
+  const resolveService: ResolveService = (booking, requestId, status) => {
+    void perform(() => staffService.resolveService(booking.id, requestId, status),
+      status === 'ACCEPTED' ? 'Đã ghi dịch vụ vào bảng kê.' : 'Đã từ chối yêu cầu dịch vụ.');
+  };
+
+  function selectBooking(booking: Booking) {
+    setChosen(booking.id);
+    setPanel('settlement');
+    requestAnimationFrame(() => heading.current?.focus());
+  }
+
+  function checkIn(booking: Booking, room: BookingRoom) {
+    const early = Date.now() < at(booking.checkIn, '14:00');
+    if (early && !window.confirm(`Cho phép nhận phòng ${room.roomCode} trước 14:00?`)) return;
+    void action(booking, 'check-in', { assignmentId: room.id, allowEarly: early }, 'Đã bàn giao phòng cho khách.');
+  }
+
+  function counterPayment(booking: Booking) {
+    const amount = window.prompt(`Nhập số tiền đã thực nhận cho ${booking.code} (VNĐ).`);
+    if (amount === null || !/^\d+$/.test(amount.trim())) return;
+    void perform(() => bookingService.confirmCounterPayment(booking.id, Number(amount)), 'Đã ghi nhận tiền tại quầy.');
+  }
+
+  return (
+    <main className="staff-shell live-staff">
+      <aside className="staff-sidebar">
+        <div className="console-brand"><HotelMark /><span>AN HOTEL<small>VẬN HÀNH</small></span></div>
+        <nav aria-label="Vận hành">{panels.map(key => <button key={key} className={key === panel ? 'active' : ''} onClick={() => setPanel(key)}>
+          <Icon name={panelOptions[key][1]} size={17} /><span>{panelOptions[key][0]}</span>
+        </button>)}</nav>
+      </aside>
+      <section className="staff-content">
+        <div className="console-page-heading">
+          <div><span className="eyebrow">AN HOTEL</span><h1 ref={heading} tabIndex={-1}>{panelOptions[panel][0]}</h1></div>
+          <div className="heading-actions">
+            <button className="outline-button" disabled={busy} onClick={() => void run()}><Icon name="refresh" size={16} /> Làm mới</button>
+            {['overview', 'bookings'].includes(panel) &&
+              <button className="button-primary compact" disabled={busy} onClick={() => setCounterOpen(true)}><Icon name="plus" size={16} /> Đặt tại quầy</button>}
+          </div>
+        </div>
+        {busy && <p className="live-staff-message" role="status">Đang cập nhật dữ liệu...</p>}
+        {error && <div className="inline-error" role="alert">{error}</div>}
+
+        {panel === 'overview' && <>
+          <div className="live-stat-grid">
+            <div><strong>{bookings.filter(row => row.status === 'PENDING_PAYMENT').length}</strong><span>Đang giữ phòng</span></div>
+            <div><strong>{bookings.filter(row => row.status === 'PENDING_APPROVAL').length}</strong><span>Chờ lễ tân xác nhận</span></div>
+            <div><strong>{rooms.filter(room => room.occupancy === 'OCCUPIED').length} / {rooms.length}</strong><span>Phòng đang có khách</span></div>
+          </div>
+          <BookingTable bookings={bookings.slice(0, 10)} onSelect={selectBooking} />
+        </>}
+        {panel === 'bookings' && <>
+          <label className="live-control">Trạng thái <select value={filter} onChange={event => setFilter(event.target.value as typeof filter)}>
+            <option value="all">Tất cả</option>{(Object.keys(statuses) as BookingStatus[]).map(key => <option key={key} value={key}>{statuses[key]}</option>)}
+          </select></label>
+          <BookingTable bookings={visibleBookings} onSelect={selectBooking} />
+        </>}
+        {panel === 'rooms' && <>
+          <RoomInventory rooms={rooms} disabled={busy} onUpdate={(room, status) => void perform(
+            () => staffService.updateRoom(room.id, { housekeeping: status }), `Đã cập nhật vệ sinh phòng ${room.code}.`,
+          )} onMaintenance={(room, maintenance) => void perform(
+            () => staffService.updateRoom(room.id, { maintenance }),
+            maintenance ? `Đã đưa phòng ${room.code} vào bảo trì.` : `Đã kết thúc bảo trì phòng ${room.code}.`,
+          )} />
+          <section className="surface-card live-panel">
+            <h2>Phòng chờ kiểm tra sau khi khách trả</h2>
+            <div className="live-rows">{awaitingInspection.map(({ booking, room }) => <div className="live-assignment" key={room.id}>
+                <div><b>{room.roomCode}</b><span>{booking.code} · {room.roomName}</span></div>
+                <button className="outline-button" disabled={busy} onClick={() => void perform(
+                  () => staffService.inspect(booking.id, room.id), `Đã hoàn tất kiểm tra phòng ${room.roomCode}.`,
+                )}>Xác nhận kiểm tra</button>
+              </div>)}</div>
+            {!awaitingInspection.length && <p>Không có phòng chờ kiểm tra.</p>}
+          </section>
+        </>}
+        {panel === 'settlement' && <>
+          {bookings.length > 0 && <label className="live-control">Đặt phòng <select value={active?.id || ''} onChange={event => setChosen(event.target.value)}>
+            {bookings.map(row => <option key={row.id} value={row.id}>{row.code} · {row.customer}</option>)}
+          </select></label>}
+          {active ? <Settlement key={active.id} booking={active} disabled={busy} canApprove={role === 'receptionist'}
+            canReject={role === 'receptionist' && sandboxPayments}
+            onReject={reason => void perform(() => staffService.rejectOnline(active.id, reason), 'Đã từ chối đơn và ghi nhận hoàn tiền thử.')}
+            onMarkClean={room => void perform(() => staffService.updateRoom(room.roomId, { housekeeping: 'CLEAN' }), `Đã ghi nhận phòng ${room.roomCode} được dọn.`)}
+            onCheckIn={room => checkIn(active, room)}
+            onCounterPayment={() => counterPayment(active)}
+            onResolveService={resolveService}
+            onVoidService={chargeId => void perform(() => staffService.voidService(active.id, chargeId), 'Đã xóa dịch vụ khỏi bảng kê.')}
+            onAction={(name, data, message) => void action(active, name, data, message)} /> :
+            <section className="surface-card live-panel"><p>{busy ? 'Đang tải đơn đặt phòng…' : 'Chưa có đặt phòng được chọn.'}</p></section>}
+        </>}
+        {panel === 'services' && <ServiceQueue bookings={bookings} disabled={busy} onResolve={resolveService} onOpen={selectBooking} />}
+        {panel === 'team' && <section className="surface-card live-panel"><h2>Tài khoản đã cấp</h2>
+          <p>Tài khoản nhân viên được cấp bằng lệnh quản trị trên máy chủ.</p>
+          <div className="live-rows">{accounts.map(account => <div className="live-assignment" key={account.id}>
+            <div><b>{account.fullName}</b><span>{account.email}</span></div>
+            <span>{({ receptionist: 'Lễ tân', manager: 'Quản lý', customer: 'Khách' })[account.role]}</span>
+          </div>)}</div>
+        </section>}
+        {panel === 'audit' && <section className="surface-card live-panel"><h2>Hoạt động gần đây</h2>
+          <div className="table-wrap"><table className="data-table"><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Thao tác</th><th>Mã bản ghi</th></tr></thead><tbody>
+            {audit.map(entry => <tr key={entry.id}><td>{when(entry.createdAt)}</td><td>{entry.actor}</td>
+              <td>{entry.reason ? 'Từ chối và hoàn tiền thử' : entry.action === 'stay.approve-online' ? 'Xác nhận đơn online' : entry.action}
+                {entry.reason && <small>{entry.reason} · {money(entry.refundedAmount ?? 0)}</small>}
+                {entry.refundReference && <small>{entry.refundReference}</small>}</td>
+              <td>{entry.bookingCode ?? entry.recordId}</td></tr>)}
+          </tbody></table></div>
+        </section>}
+      </section>
+      {counterOpen && <CounterBookingDialog onClose={() => { setCounterOpen(false); void run(); }} onDone={message => { onToast(message); void run(); }} />}
+    </main>
+  );
 }
 
-function Overview({bookings,busy,onOpenBookings,onSelect}:{bookings:Booking[];busy:boolean;onOpenBookings:()=>void;onSelect:(id:string)=>void}){
-  const pending=bookings.filter(b=>b.status==='PENDING_PAYMENT').length,arrivals=bookings.filter(b=>b.status==='CONFIRMED').length;
-  return <div className="staff-overview"><div className="metric-grid"><Metric icon="calendar" label="ĐẶT PHÒNG HÔM NAY" value="12" trend="+ 08%" note="so với hôm qua"/><Metric icon="key" label="PHÒNG ĐANG LƯU TRÚ" value="28 / 42" trend="67%" note="công suất hiện tại"/><Metric icon="clock" label="CHỜ XÁC NHẬN" value={String(pending).padStart(2,'0')} trend="CẦN XỬ LÝ" note="yêu cầu giữ phòng" tone="amber"/><Metric icon="clean" label="CHỜ KIỂM TRA" value="04" trend="BUỒNG PHÒNG" note="lượt đã bàn giao" tone="violet"/></div><div className="overview-main-grid"><section className="surface-card booking-list-card"><div className="card-heading"><div><span className="eyebrow">DANH SÁCH TRỰC TIẾP</span><h2>Hoạt động đặt phòng</h2></div><button className="quiet-link" onClick={onOpenBookings}>Tất cả <Icon name="arrow" size={15}/></button></div><div className="table-wrap"><table className="data-table"><thead><tr><th>MÃ ĐẶT PHÒNG</th><th>KHÁCH LƯU TRÚ</th><th>PHÒNG</th><th>TRẠNG THÁI</th><th></th></tr></thead><tbody>{busy?<tr><td colSpan={5}>Đang đồng bộ...</td></tr>:bookings.slice(0,4).map(b=><tr key={b.id}><td><button className="booking-code" onClick={()=>onSelect(b.id)}>{b.code}</button><small>{b.checkIn} — {b.checkOut}</small></td><td><b className="table-name">{b.customer}</b><small>{b.email}</small></td><td><b className="table-name">{b.rooms.length} phòng</b><small>{b.roomNames.join(', ')}</small></td><td><StatusBadge status={b.status}/></td><td><button className="row-more" onClick={()=>onSelect(b.id)} aria-label="Xem đặt phòng"><Icon name="more"/></button></td></tr>)}</tbody></table></div></section><section className="surface-card arrivals-card"><div className="card-heading"><div><span className="eyebrow">HÔM NAY · 30 THÁNG 11</span><h2>Đến & đi</h2></div><button className="icon-only"><Icon name="calendar" size={17}/></button></div><div className="arrival-summary"><div><span>NHẬN PHÒNG</span><b>{String(arrivals+5).padStart(2,'0')}</b><small>khách dự kiến</small></div><i/><div><span>TRẢ PHÒNG</span><b>06</b><small>khách dự kiến</small></div></div><div className="arrival-rooms"><div><span className="arrival-dot incoming"/>10:30 <b>Nguyễn Minh Anh</b><small>S-08 · Signature Suite</small></div><div><span className="arrival-dot incoming"/>12:00 <b>Phạm Tuấn Kiệt</b><small>D-12 · Garden Residence</small></div><div><span className="arrival-dot outgoing"/>12:00 <b>Trần Quốc Bảo</b><small>D-06 · Garden Residence</small></div></div><button className="full-text-button" onClick={onOpenBookings}>Mở lịch lễ tân <Icon name="arrow" size={16}/></button></section></div><section className="surface-card week-card"><div className="card-heading"><div><span className="eyebrow">TỔNG QUAN VẬN HÀNH</span><h2>Lịch lưu trú tuần này</h2></div><span className="small-note">01 — 07 THÁNG 12, 2026</span></div><div className="occupancy-chart"><div className="chart-y"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0</span></div><div className="chart-main"><div className="chart-grid-lines"><i/><i/><i/><i/><i/></div><div className="chart-bars">{[['T2',76],['T3',84],['T4',68],['T5',92],['T6',88],['T7',97],['CN',61]].map(([day,value])=><div className="chart-day" key={String(day)}><div className="chart-track"><i style={{height:`${value}%`}}><b>{value}%</b></i></div><span>{day}</span></div>)}</div></div></div></section></div>
+function BookingTable({ bookings, onSelect }: { bookings: Booking[]; onSelect: (booking: Booking) => void }) {
+  return <section className="surface-card live-panel">
+    <div className="table-wrap"><table className="data-table">
+      <thead><tr><th>Mã đặt</th><th>Khách</th><th>Nhận – Trả</th><th>Phòng</th><th>Trạng thái</th><th>Tiền phòng</th><th>Chi tiết</th></tr></thead>
+      <tbody>{bookings.map(booking => <tr key={booking.id}>
+        <td>{booking.code}</td>
+        <td>{booking.customer}</td><td>{stayDate(booking.checkIn)}<small>đến {stayDate(booking.checkOut)}</small></td>
+        <td>{booking.rooms.map(room => room.roomCode).join(', ')}</td><td>{statuses[booking.status]}</td><td>{money(booking.total)}</td>
+        <td><button className="outline-button" aria-label={`Xem chi tiết ${booking.code}`} onClick={() => onSelect(booking)}>Xem chi tiết</button></td>
+      </tr>)}</tbody>
+    </table></div>
+    {!bookings.length && <p>Chưa có đặt phòng trong danh sách này.</p>}
+  </section>;
 }
-function Metric({icon,label,value,trend,note,tone=''}:{icon:Parameters<typeof Icon>[0]['name'];label:string;value:string;trend:string;note:string;tone?:string}){return <div className={`metric-card ${tone}`}><div className="metric-top"><Icon name={icon} size={18}/><span>{label}</span><button className="row-more"><Icon name="more" size={17}/></button></div><div className="metric-value">{value}</div><div className="metric-note"><b>{trend}</b><span>{note}</span></div></div>}
-function StatusBadge({status}:{status:string}){const variant=status==='CONFIRMED'?'green':status==='IN_PROGRESS'?'blue':status==='PENDING_PAYMENT'?'amber':status==='COMPLETED'?'grey':'red';return <span className={`status-pill ${variant}`}><i/>{stateLabel[status]||status}</span>}
-function BookingsTable({bookings,onChoose,onAction}:{bookings:Booking[];onChoose:(id:string)=>void;onAction:(id:string,action:Parameters<ReturnType<typeof useStaffWorkspace>['act']>[1],success:string)=>void}){
-  const [filter,setFilter]=useState('all');const view=bookings.filter(b=>filter==='all'||b.status===filter);
-  return <section className="surface-card full-table-card"><div className="table-toolbar"><div className="filter-tabs compact-tabs"><button className={filter==='all'?'active':''} onClick={()=>setFilter('all')}>Tất cả <b>{bookings.length}</b></button><button className={filter==='PENDING_PAYMENT'?'active':''} onClick={()=>setFilter('PENDING_PAYMENT')}>Chờ thanh toán</button><button className={filter==='CONFIRMED'?'active':''} onClick={()=>setFilter('CONFIRMED')}>Đã xác nhận</button><button className={filter==='IN_PROGRESS'?'active':''} onClick={()=>setFilter('IN_PROGRESS')}>Đang lưu trú</button></div><div className="table-tools"><button className="outline-button"><Icon name="filter" size={15}/> Bộ lọc</button><button className="outline-button"><Icon name="download" size={15}/> Xuất danh sách</button></div></div><div className="table-wrap"><table className="data-table"><thead><tr><th>MÃ ĐẶT PHÒNG</th><th>KHÁCH HÀNG</th><th>PHÒNG / LOẠI</th><th>NHẬN — TRẢ</th><th>THÀNH TIỀN</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead><tbody>{view.map(b=><tr key={b.id}><td><button className="booking-code" onClick={()=>onChoose(b.id)}>{b.code}</button><small>Trực tuyến · {b.id==='b1'?'vừa nhận':'hôm qua'}</small></td><td><b className="table-name">{b.customer}</b><small>{b.email}</small></td><td><b className="table-name">{b.rooms.length} phòng · {b.guests} khách</b><small>{b.roomNames.join(', ')}</small></td><td>{b.checkIn}<small>đến {b.checkOut}</small></td><td><b className="table-name">{money(b.total)} ₫</b></td><td><StatusBadge status={b.status}/></td><td><div className="table-action-wrap"><button className="row-more"><Icon name="more"/></button><div className="table-action-menu">{b.status==='CONFIRMED'&&<button onClick={()=>onAction(b.id,'check-in','Đã ghi nhận nhận phòng.')}>Ghi nhận check-in</button>}{b.status==='IN_PROGRESS'&&<button onClick={()=>onAction(b.id,'release','Đã bàn giao phòng.')}>Bàn giao phòng</button>}<button onClick={()=>onChoose(b.id)}>Xem Folio</button></div></div></td></tr>)}</tbody></table>{!view.length&&<div className="empty-table">Không có đặt phòng ở trạng thái này.</div>}</div><div className="table-pagination"><span>Hiển thị {view.length} / {bookings.length} đặt phòng</span><div><button disabled>←</button><b>1</b><button>→</button></div></div></section>
+
+function RoomInventory({ rooms, disabled, onUpdate, onMaintenance }: {
+  rooms: InventoryRoom[]; disabled: boolean;
+  onUpdate: (room: InventoryRoom, status: HousekeepingStatus) => void;
+  onMaintenance: (room: InventoryRoom, maintenance: boolean) => void;
+}) {
+  return <section className="surface-card live-panel">
+    <h2>Phòng vật lý</h2>
+    <div className="table-wrap"><table className="data-table">
+      <thead><tr><th>Mã</th><th>Tên phòng</th><th>Đặt phòng hôm nay</th><th>Vệ sinh</th><th>Giá mỗi đêm</th><th>Bảo trì</th></tr></thead>
+      <tbody>{rooms.map(room => <tr key={room.id}>
+        <td>{room.code}</td>
+        <td>{room.name}
+          <details className="live-room-details">
+            <summary aria-label={`Xem chi tiết phòng ${room.code}`}>Xem chi tiết</summary>
+            <p>{room.size} m² · Tối đa {room.capacity} khách · {room.beds}</p>
+            <p>{room.amenities.join(' · ')}</p>
+          </details>
+        </td>
+        <td>{roomAvailabilityLabels[room.availability]}{room.occupancy === 'OCCUPIED' && <small>Đang có khách</small>}</td>
+        <td><select aria-label={`Vệ sinh ${room.code}`} disabled={disabled || room.occupancy === 'OCCUPIED'} value={room.housekeeping}
+          onChange={event => onUpdate(room, event.target.value as HousekeepingStatus)}>
+          {(Object.keys(cleaning) as HousekeepingStatus[]).map(status => <option key={status} value={status}>{cleaning[status]}</option>)}
+        </select></td>
+        <td>{money(room.price)}</td>
+        <td><button className="outline-button" disabled={disabled || room.occupancy === 'OCCUPIED'} onClick={() => onMaintenance(room, room.availability !== 'MAINTENANCE')}>
+          {room.availability === 'MAINTENANCE' ? 'Kết thúc bảo trì' : 'Đưa vào bảo trì'}
+        </button></td>
+      </tr>)}</tbody>
+    </table></div>
+  </section>;
 }
-function Housekeeping({roomTasks,onSet,onInspect,onToast}:{roomTasks:(BookingRoom&{bookingCode:string;guest:string;bookingId:string})[];onSet:(code:string,status:'DIRTY'|'CLEANING'|'CLEAN')=>Promise<void>;onInspect:(code:string)=>Promise<void>;onToast:(message:string)=>void}){
-  const [serviceRoom,setServiceRoom]=useState<string|null>(null);return <><div className="metric-grid slim"><Metric icon="clean" label="CẦN DỌN PHÒNG" value={String(roomTasks.filter(r=>r.housekeeping==='DIRTY').length).padStart(2,'0')} trend="ƯU TIÊN" note="phòng vừa bàn giao" tone="amber"/><Metric icon="clock" label="ĐANG VỆ SINH" value={String(roomTasks.filter(r=>r.housekeeping==='CLEANING').length).padStart(2,'0')} trend="ĐANG XỬ LÝ" note="nhân viên buồng phòng"/><Metric icon="check" label="CHỜ KIỂM TRA" value={String(roomTasks.filter(r=>r.status==='RELEASED'&&!r.inspectionComplete).length).padStart(2,'0')} trend="TRƯỚC QUYẾT TOÁN" note="lượt đã bàn giao" tone="violet"/><Metric icon="bed" label="SẴN SÀNG" value="18" trend="READY" note="trống + sạch + vận hành"/></div><div className="surface-card housekeeping-card"><div className="card-heading"><div><span className="eyebrow">DANH SÁCH THEO TRẠNG THÁI THỰC TẾ</span><h2>Phòng cần xử lý</h2></div><div className="housekeeping-legend"><span><i className="dot dirty"/>Cần dọn</span><span><i className="dot cleaning"/>Đang dọn</span><span><i className="dot clean"/>Sạch</span></div></div><div className="room-task-grid">{roomTasks.map((room,index)=><article className="room-task-card" key={`${room.roomCode}-${index}`}><div className={`room-task-photo photo-${index%4}`}><span className="room-code-big">{room.roomCode}</span><span className={`clean-status status-${room.housekeeping.toLowerCase()}`}>{room.housekeeping==='DIRTY'?'CẦN DỌN':room.housekeeping==='CLEANING'?'ĐANG DỌN':'SẠCH'}</span></div><div className="room-task-body"><div className="room-task-heading"><div><span className="eyebrow">{room.bookingCode} · {room.roomName}</span><h3>Phòng {room.roomCode}</h3></div><button className="row-more"><Icon name="more"/></button></div><p><Icon name="user" size={14}/>{room.guest}</p><div className="room-task-progress"><span>Tình trạng vệ sinh</span><b>{room.housekeeping==='DIRTY'?'0/3 · Chưa dọn':room.housekeeping==='CLEANING'?'2/3 · Đang xử lý':'3/3 · Đã sạch'}</b></div><div className="task-actions"><select value={room.housekeeping} aria-label="Cập nhật vệ sinh" onChange={e=>void onSet(room.roomCode,e.target.value as 'DIRTY'|'CLEANING'|'CLEAN')}><option value="DIRTY">DIRTY · Cần dọn</option><option value="CLEANING">CLEANING · Đang dọn</option><option value="CLEAN">CLEAN · Đã sạch</option></select>{room.status==='RELEASED'&&!room.inspectionComplete?<button className="button-primary compact" onClick={()=>void onInspect(room.roomCode).then(()=>onToast(`Đã xác nhận kiểm tra phòng ${room.roomCode}.`))}>Xác nhận kiểm tra <Icon name="check" size={15}/></button>:room.inspectionComplete?<span className="inspection-done"><Icon name="check" size={15}/> Đã kiểm tra</span>:<button className="outline-button compact" onClick={()=>setServiceRoom(room.roomCode)}><Icon name="plus" size={15}/> Ghi dịch vụ</button>}</div>{serviceRoom===room.roomCode&&<ServiceQuickEntry code={room.roomCode} onClose={()=>setServiceRoom(null)} onToast={onToast}/>}</div></article>)}</div>{!roomTasks.length&&<div className="empty-state"><Icon name="check"/><h3>Không có phòng cần xử lý</h3><p>Các phòng đang ở trạng thái vệ sinh hiện hành.</p></div>}</div></>}
-function ServiceQuickEntry({code,onClose,onToast}:{code:string;onClose:()=>void;onToast:(text:string)=>void}){const [name,setName]=useState(''),[amount,setAmount]=useState('');return <form className="quick-service-form" onSubmit={async e=>{e.preventDefault();try{await staffService.saveService(code,name,Number(amount));onToast(`Đã ghi ${name} vào lượt phòng ${code}.`);onClose()}catch(err){onToast(err instanceof Error?err.message:'Không ghi được dịch vụ.')}}}><b>Ghi nhận phát sinh · {code}</b><input value={name} onChange={e=>setName(e.target.value)} placeholder="Tên dịch vụ" required/><input type="number" min="0" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Số tiền (₫)" required/><button className="button-primary compact">Lưu dịch vụ</button></form>}
-function ServicesPanel({rows,name,amount,setName,setAmount,onSubmit,role}:{rows:{room:string;name:string;amount:number;time:string}[];name:string;amount:string;setName:(x:string)=>void;setAmount:(x:string)=>void;onSubmit:(e:FormEvent)=>void;role:Role}){return <div className="service-layout"><section className="surface-card service-form-card"><span className="eyebrow">{role==='manager'?'DANH MỤC DỊCH VỤ':'GHI NHẬN SỬ DỤNG'}</span><h2>{role==='manager'?'Quản lý danh mục':'Thêm dịch vụ vào Folio'}</h2><p>Gắn khoản phát sinh với lượt phòng đang sử dụng. Đơn giá đã ghi sẽ được giữ nguyên trong lịch sử.</p><form onSubmit={onSubmit} className="service-entry-form"><label>Phòng / lượt sử dụng<select defaultValue="D-12"><option>D-12 · Trần Quốc Bảo</option><option>E-03 · Trần Quốc Bảo</option><option>S-08 · Nguyễn Minh Anh</option></select></label><label>Dịch vụ<input value={name} onChange={e=>setName(e.target.value)} placeholder="Ví dụ: Bữa sáng tại phòng" required/></label><label>Đơn giá (₫)<input type="number" min="0" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="0" required/></label><button className="button-primary">Lưu khoản phát sinh <Icon name="arrow"/></button></form><div className="policy-callout"><Icon name="shield" size={18}/><p>Giao diện lưu lịch sử người ghi, thời điểm, đơn giá và lý do nếu chỉnh sửa. Hóa đơn đã chốt sẽ khóa chỉnh sửa.</p></div></section><section className="surface-card service-history"><div className="card-heading"><div><span className="eyebrow">HOẠT ĐỘNG GẦN ĐÂY</span><h2>Dịch vụ trong ca</h2></div><button className="outline-button compact">Hôm nay <Icon name="chevron" size={14}/></button></div>{rows.map((row,i)=><div className="service-history-row" key={`${row.room}-${i}`}><span className="service-symbol"><Icon name="sparkle" size={17}/></span><div><b>{row.name}</b><small>Phòng {row.room} · {row.time}</small></div><strong>{money(row.amount)} ₫</strong><button className="row-more"><Icon name="more" size={17}/></button></div>)}</section></div>}
-function SettlementPanel({bookings,active,chosen,setChosen,invoiceReady,releaseReady,inspectionReady,invoiceDone,paid,onFinalize,onCollect,onComplete}:{bookings:Booking[];active:Booking|undefined;chosen:string;setChosen:(id:string)=>void;invoiceReady:boolean;releaseReady:boolean;inspectionReady:boolean;invoiceDone:boolean;paid:boolean;onFinalize:()=>void;onCollect:()=>void;onComplete:()=>void}){return <div className="settlement-layout"><section className="surface-card settlement-select-card"><div className="card-heading"><div><span className="eyebrow">BOOKING ĐANG HOẠT ĐỘNG</span><h2>Chọn lượt lưu trú</h2></div></div><label className="select-with-icon"><Icon name="search"/><select value={active?.id||chosen} onChange={e=>setChosen(e.target.value)}>{bookings.map(b=><option key={b.id} value={b.id}>{b.code} · {b.customer}</option>)}</select><Icon name="chevron"/></label>{active&&<div className="settlement-customer"><span className="profile-initial">{active.customer.split(' ').at(-1)?.[0]}</span><div><b>{active.customer}</b><small>{active.email} · {active.guests} khách</small></div><StatusBadge status={active.status}/></div>}<div className="folio-lines"><div className="folio-section-label"><span>CHI TIẾT FOLIO</span><button className="quiet-link">Xem lịch sử</button></div>{active?.roomNames.map((room,i)=><div className="folio-line" key={`${room}-${i}`}><div><b>Tiền phòng · {room}</b><small>{active.checkIn} — {active.checkOut}</small></div><strong>{money(Math.round(active.total/active.roomNames.length*.88))} ₫</strong></div>)}<div className="folio-line"><div><b>Dịch vụ phát sinh</b><small>2 khoản · đã đối chiếu</small></div><strong>{money(Math.round(active?.total||0)*.12)} ₫</strong></div><div className="folio-line"><div><b>Thanh toán trực tuyến</b><small>{active?.status==='CONFIRMED'?'Đã xác minh giao dịch':'Chưa ghi nhận thanh toán'}</small></div><strong className="paid-value">{active?.status==='CONFIRMED'?`− ${money(active.total)} ₫`:'—'}</strong></div><div className="folio-total"><span>TỔNG SỐ PHẢI THU</span><b>{paid||active?.status==='CONFIRMED'?'0':money(active?.total||0)} <small>₫</small></b></div><div className="folio-balance"><span>Số dư còn phải thu</span><b>{paid||active?.status==='CONFIRMED'?'0':money(active?.total||0)} ₫</b></div></div></section><section className="settlement-aside"><div className="surface-card settlement-conditions"><span className="eyebrow">ĐIỀU KIỆN CHECK-OUT</span><h2>Trạng thái quyết toán</h2><Condition ok={releaseReady} label="Tất cả phòng đã bàn giao hoặc đóng hợp lệ"/><Condition ok={inspectionReady} label="Housekeeping đã kiểm tra mọi lượt đã dùng"/><Condition ok={invoiceDone} label="Folio đã được chốt thành hóa đơn"/><Condition ok={paid||active?.status==='CONFIRMED'} label="Số dư phải thu bằng 0"/><div className={`settlement-guidance ${invoiceReady?'ready':''}`}><Icon name={invoiceReady?'check':'clock'} size={17}/><span>{invoiceReady?'Đã đủ điều kiện chốt hóa đơn.':'Còn thiếu điều kiện; chưa thể chốt hoặc hoàn tất Check-out.'}</span></div><div className="settlement-buttons"><button className="outline-button full-width" disabled={!invoiceReady||invoiceDone} onClick={onFinalize}><Icon name="receipt" size={16}/>{invoiceDone?'Hóa đơn đã chốt':'Chốt hóa đơn điện tử'}</button><button className="button-primary full-width" disabled={!invoiceDone||paid} onClick={onCollect}><Icon name="check" size={16}/>{paid?'Đã thu đủ':'Ghi nhận thanh toán tại quầy'}</button><button className="complete-checkout" disabled={!paid&&active?.status!=='CONFIRMED'} onClick={onComplete}>Hoàn tất Check-out <Icon name="arrow" size={16}/></button></div></div><div className="settlement-note"><Icon name="shield" size={16}/><p>Hệ thống kiểm tra lại điều kiện và dữ liệu Folio tại lúc ghi. Nếu xung đột, thao tác sẽ dừng và cần tải lại trạng thái mới nhất.</p></div></section></div>}
-function Condition({ok,label}:{ok:boolean;label:string}){return <div className={`condition-row ${ok?'ok':''}`}><span><Icon name={ok?'check':'clock'} size={14}/></span><p>{label}</p><b>{ok?'ĐẠT':'CHỜ'}</b></div>}
-function RoomsPanel(){return <div className="surface-card rooms-admin-card"><div className="table-toolbar"><div className="filter-tabs compact-tabs"><button className="active">Tất cả phòng <b>42</b></button><button>Phòng đang dùng</button><button>Chặn vận hành</button></div><button className="button-primary compact"><Icon name="plus" size={15}/> Thêm phòng</button></div><div className="table-wrap"><table className="data-table"><thead><tr><th>MÃ PHÒNG</th><th>LOẠI PHÒNG</th><th>SỨC CHỨA</th><th>VỆ SINH</th><th>CHIẾM DỤNG</th><th>GIÁ THAM KHẢO / ĐÊM</th><th></th></tr></thead><tbody>{[['S-08','Signature Suite','2 khách','CLEAN','VACANT','4.850.000'],['D-12','Garden Deluxe','2 khách','CLEAN','OCCUPIED','3.250.000'],['D-05','Garden Deluxe','2 khách','DIRTY','VACANT','3.250.000'],['E-03','Superior Room','2 khách','DIRTY','VACANT','2.180.000'],['C-01','Corner Suite','3 khách','CLEAN','VACANT','5.650.000']].map(row=><tr key={row[0]}><td><b className="booking-code">{row[0]}</b></td><td>{row[1]}</td><td>{row[2]}</td><td><span className={`status-pill ${row[3]==='CLEAN'?'green':'amber'}`}><i/>{row[3]}</span></td><td>{row[4]}</td><td><b className="table-name">{row[5]} ₫</b></td><td><button className="row-more"><Icon name="more"/></button></td></tr>)}</tbody></table></div><div className="admin-footnote"><Icon name="circle" size={14}/> READY được suy ra từ VACANT + CLEAN + điều kiện vận hành, không phải trạng thái vệ sinh.</div></div>}
-function ServiceCatalog(){const [items,setItems]=useState([{name:'Bữa sáng tại phòng',price:320000,category:'Ẩm thực',active:true},{name:'Giặt ủi tiêu chuẩn',price:90000,category:'Chăm sóc',active:true},{name:'Đưa đón sân bay',price:650000,category:'Di chuyển',active:true},{name:'Minibar',price:120000,category:'Ẩm thực',active:false}]),[name,setName]=useState(''),[price,setPrice]=useState('');return <section className="surface-card rooms-admin-card"><div className="table-toolbar"><div><span className="eyebrow">DANH MỤC VẬN HÀNH</span><h2>Dịch vụ khách sạn</h2></div><form className="add-service-inline" onSubmit={e=>{e.preventDefault();setItems(v=>[{name,price:Number(price),category:'Khác',active:true},...v]);setName('');setPrice('')}}><input value={name} onChange={e=>setName(e.target.value)} placeholder="Tên dịch vụ mới" required/><input type="number" min="0" value={price} onChange={e=>setPrice(e.target.value)} placeholder="Đơn giá (₫)" required/><button className="button-primary compact"><Icon name="plus" size={15}/> Thêm</button></form></div><div className="table-wrap"><table className="data-table"><thead><tr><th>TÊN DỊCH VỤ</th><th>NHÓM</th><th>ĐƠN GIÁ HIỆN TẠI</th><th>TRẠNG THÁI</th><th></th></tr></thead><tbody>{items.map((item,i)=><tr key={`${item.name}-${i}`}><td><b className="table-name">{item.name}</b></td><td>{item.category}</td><td>{money(item.price)} ₫</td><td><button className={`status-pill ${item.active?'green':'grey'}`} onClick={()=>setItems(v=>v.map((x,n)=>n===i?{...x,active:!x.active}:x))}><i/>{item.active?'Đang hoạt động':'Tạm ẩn'}</button></td><td><button className="row-more"><Icon name="more"/></button></td></tr>)}</tbody></table></div><div className="admin-footnote"><Icon name="shield" size={14}/> Đơn giá dịch vụ đã được ghi vào lượt sử dụng sẽ không đổi khi cập nhật danh mục.</div></section>}
-function TeamPanel(){return <div className="surface-card team-card"><div className="table-toolbar"><div><span className="eyebrow">PHÂN QUYỀN THEO VAI TRÒ</span><h2>Thành viên vận hành</h2></div><button className="button-primary compact"><Icon name="plus" size={15}/> Tạo tài khoản</button></div><div className="team-list">{[['L','Lê Thu Hà','Receptionist','ha.le@an-hotel.vn','Đang hoạt động'],['H','Phạm Ngọc Linh','Housekeeping Staff','linh.pham@an-hotel.vn','Đang hoạt động'],['M','Nguyễn Hoàng Nam','Administrator / Manager','nam.nguyen@an-hotel.vn','Đang hoạt động']].map((x,i)=><div className="team-row" key={i}><span className={`profile-initial avatar-${i}`}>{x[0]}</span><b>{x[1]}</b><span className="role-tag">{x[2]}</span><span>{x[3]}</span><span className="status-pill green"><i/> {x[4]}</span><button className="row-more"><Icon name="more"/></button></div>)}</div><div className="policy-callout"><Icon name="shield"/><p>Quyền được kiểm tra ở API. Quản lý kế thừa quyền Lễ tân; quyền Buồng phòng vẫn yêu cầu đúng vai trò chuyên biệt.</p></div></div>}
-function AuditPanel(){return <div className="surface-card audit-card"><div className="card-heading"><div><span className="eyebrow">TRUY VẾT NGHIỆP VỤ</span><h2>Lịch sử hoạt động</h2></div><button className="outline-button compact"><Icon name="filter" size={15}/> Lọc theo ngày</button></div><div className="audit-list">{[['Lê Thu Hà','Đã ghi nhận Check-in','Booking AN-261127-038 · Phòng D-12','10:22'],['Phạm Ngọc Linh','Cập nhật vệ sinh · CLEANING → CLEAN','Phòng S-08 · lượt 22049','09:46'],['Nguyễn Hoàng Nam','Cập nhật bảng giá','Garden Deluxe · áp dụng từ 01/12','09:10'],['Lê Thu Hà','Ghi dịch vụ phát sinh','Bữa sáng tại phòng · Folio AN-261127-038','08:42']].map((row,i)=><div className="audit-row" key={i}><span className="audit-marker"><Icon name={i===1?'clean':i===2?'settings':'check'} size={15}/></span><div><b>{row[0]} <span>{row[1]}</span></b><small>{row[2]}</small></div><time>Hôm nay, {row[3]}</time></div>)}</div><div className="audit-immutable"><Icon name="shield" size={15}/> Nhật ký chỉ đọc · Không chỉnh sửa từ giao diện nghiệp vụ</div></div>}
+
+function Settlement({ booking, disabled, canApprove, canReject, onReject, onAction, onCheckIn, onMarkClean, onCounterPayment, onResolveService, onVoidService }: {
+  booking: Booking; disabled: boolean; canApprove: boolean; canReject: boolean; onReject: (reason: string) => void;
+  onAction: (action: StayAction, input: unknown, message: string) => void;
+  onCheckIn: (room: BookingRoom) => void; onMarkClean: (room: BookingRoom) => void; onCounterPayment: () => void;
+  onResolveService: ResolveService;
+  onVoidService: (chargeId: string) => void;
+}) {
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState('');
+  const [voidingService, setVoidingService] = useState<string>();
+  const folio = booking.folio;
+  const arrived = Date.now() >= at(booking.checkIn, '00:00');
+  const timedOut = Date.now() >= Date.parse(booking.arrivalDeadline);
+  const inProgress = booking.status === 'IN_PROGRESS';
+  const pendingServices = booking.serviceRequests.some(request => request.status === 'PENDING');
+  const canFinalize = inProgress && !pendingServices && booking.rooms.length > 0 && booking.rooms.every(room =>
+    room.status === 'CLOSED' || (room.status === 'RELEASED' && room.inspectionComplete));
+  return <>
+    <section className="surface-card live-panel">
+      <div className="live-title"><h2>{booking.code}</h2><span>{statuses[booking.status]} · {booking.channel === 'ONLINE' ? 'Trực tuyến' : 'Tại quầy'}</span></div>
+      <dl className="live-booking-details">
+        <div><dt>Khách đặt</dt><dd>{booking.customer}{booking.email && <small>{booking.email}</small>}
+          {booking.phone && <small>{booking.phone}</small>}</dd></div>
+        <div><dt>Ngày nhận phòng</dt><dd>{stayDate(booking.checkIn)}</dd></div>
+        <div><dt>Ngày trả phòng</dt><dd>{stayDate(booking.checkOut)}</dd></div>
+        <div><dt>{booking.status === 'PENDING_PAYMENT' ? 'Giữ phòng đến' : 'Hạn nhận phòng'}</dt>
+          <dd>{when(booking.status === 'PENDING_PAYMENT' ? booking.holdUntil : booking.arrivalDeadline)}</dd></div>
+      </dl>
+      {booking.guestNote && <p className="live-guest-note"><b>Ghi chú của khách</b><br />{booking.guestNote}</p>}
+      {booking.status === 'CONFIRMED' && !timedOut && <p>Khách chờ nhận phòng. Đơn sẽ chuyển sang Đang lưu trú sau khi bàn giao phòng.</p>}
+      {booking.rejection && <BookingRejection rejection={booking.rejection} />}
+      {booking.status === 'PENDING_APPROVAL' && <>
+      <div className="live-action-group">
+        <span>Đã thanh toán. Chờ lễ tân xác nhận trước khi giao phòng.</span>
+        {canApprove && !rejecting && <button className="button-primary compact" disabled={disabled}
+          onClick={() => onAction('approve-online', {}, 'Lễ tân đã xác nhận đặt phòng.')}>Xác nhận đơn online</button>}
+        {canReject && !rejecting && <button className="outline-button" disabled={disabled} onClick={() => setRejecting(true)}>Từ chối đơn</button>}
+      </div>
+      {canReject && rejecting && <form className="reject-booking-form" onSubmit={event => {
+        event.preventDefault();
+        if (!disabled && reason.trim()) onReject(reason.trim());
+      }}>
+        <label>Lý do gửi cho khách <textarea value={reason} onChange={event => setReason(event.target.value)}
+          required maxLength={300} rows={3} disabled={disabled} /></label>
+        <p>Hệ thống sẽ hoàn toàn bộ {money(booking.folio?.paid ?? booking.total)} trong chế độ thử và mở lại phòng.</p>
+        <div className="live-action-group">
+          <button className="outline-button" type="button" disabled={disabled} onClick={() => setRejecting(false)}>Quay lại</button>
+          <button className="button-primary compact" disabled={disabled || !reason.trim()}>Từ chối và hoàn tiền thử</button>
+        </div>
+      </form>}
+      </>}
+      {booking.channel === 'COUNTER' && booking.status === 'PENDING_PAYMENT' && <button className="outline-button" disabled={disabled} onClick={onCounterPayment}>Ghi nhận tiền tại quầy</button>}
+      {booking.status === 'CONFIRMED' && timedOut && <button className="outline-button" disabled={disabled}
+        onClick={() => onAction('no-show', {}, 'Đã ghi nhận khách không đến.')}>Khách không đến</button>}
+      <div className="live-rows">{booking.rooms.map(room => (
+        <div className="live-assignment" key={room.id}>
+          <div><b>{room.roomCode} · {room.roomName}</b><span>{roomStates[room.status]} · {cleaning[room.housekeeping]}{room.inspectionComplete ? ' · Đã kiểm tra' : ''}</span>
+            {room.handoverConflict && <span className="live-warning">Bàn giao sát giờ đặt tiếp theo. Cần kiểm tra kế hoạch nhận phòng.</span>}</div>
+          <div className="live-action-group">
+            {room.status === 'CONFIRMED' && ['CONFIRMED', 'IN_PROGRESS'].includes(booking.status) && !timedOut &&
+              <>
+                {!arrived && <span>Chưa đến ngày nhận phòng</span>}
+                {arrived && room.readiness === 'MAINTENANCE' && <span>Phòng đang bảo trì</span>}
+                {arrived && room.readiness === 'OCCUPIED' && <span>Phòng vẫn đang có khách</span>}
+                {arrived && room.readiness === 'NEEDS_CLEANING' && <>
+                  <span>Chỉ đánh dấu sau khi phòng đã dọn.</span>
+                  <button className="outline-button" disabled={disabled} onClick={() => onMarkClean(room)}>Đánh dấu đã dọn</button>
+                </>}
+                {arrived && room.preparationUntil && <span>Chờ chuẩn bị đến {when(room.preparationUntil)}. Sau đó bấm Làm mới.</span>}
+                <button className="outline-button" disabled={disabled || !arrived || !room.ready} onClick={() => onCheckIn(room)}>Bàn giao phòng cho khách</button>
+              </>}
+            {room.status === 'CONFIRMED' && inProgress && timedOut && <button className="outline-button" disabled={disabled}
+              onClick={() => onAction('close-unused', { assignmentId: room.id }, 'Đã đóng phòng chưa sử dụng.')}>Đóng phòng chưa dùng</button>}
+            {room.status === 'CHECKED_IN' && <button className="outline-button" disabled={disabled}
+              onClick={() => onAction('release', { assignmentId: room.id }, 'Đã nhận lại phòng. Lễ tân có thể kiểm tra và cập nhật vệ sinh.')}>Nhận lại phòng từ khách</button>}
+          </div>
+        </div>
+      ))}</div>
+    </section>
+    {inProgress && !booking.invoiceFinalized && <ServiceQueue bookings={[booking]} disabled={disabled} onResolve={onResolveService} />}
+    {folio && <section className="surface-card live-panel">
+      <h2>Bảng kê và số dư</h2>
+      <div className="live-rows">
+        <div className="live-assignment"><span>Tiền phòng đã chốt</span><b>{money(folio.roomTotal)}</b></div>
+        {folio.charges.map(charge => <div className="live-assignment" key={charge.id}>
+          <span>{charge.name} · {charge.roomCode}</span>
+          <div className="live-action-group"><b>{money(charge.amount)}</b>
+            {charge.kind === 'SERVICE' && inProgress && !folio.invoice && (voidingService === charge.id ? <>
+              <button className="outline-button" disabled={disabled} onClick={() => setVoidingService(undefined)}>Giữ lại</button>
+              <button className="outline-button" disabled={disabled} onClick={() => onVoidService(charge.id)}>Xác nhận xóa</button>
+            </> : <button className="outline-button" disabled={disabled} onClick={() => setVoidingService(charge.id)}>Xóa dịch vụ</button>)}
+          </div>
+        </div>)}
+        <div className="live-assignment"><span>Tổng cộng</span><b>{money(folio.total)}</b></div>
+        <div className="live-assignment"><span>Đã ghi nhận thanh toán</span><b>{money(folio.paid)}</b></div>
+        <div className="live-assignment"><span>Số dư phải thu</span><b>{money(folio.balance)}</b></div>
+      </div>
+      {folio.invoice && <p>Hóa đơn nội bộ <b>{folio.invoice.number}</b> · {when(folio.invoice.finalizedAt)}</p>}
+      {!folio.invoice && <p>Bàn giao hoặc đóng mọi phòng, sau đó xác nhận kiểm tra các phòng đã dùng trước khi chốt.</p>}
+      {pendingServices && <p>Xử lý các yêu cầu dịch vụ đang chờ trước khi chốt hóa đơn.</p>}
+      <div className="live-action-group">
+        {!folio.invoice && <button className="outline-button" disabled={disabled || !canFinalize}
+          onClick={() => onAction('finalize-invoice', {}, 'Đã chốt hóa đơn nội bộ.')}>Chốt hóa đơn</button>}
+        {folio.invoice && inProgress && folio.balance > 0 && <button className="outline-button" disabled={disabled}
+          onClick={() => { if (window.confirm(`Xác nhận đã nhận ${money(folio.balance)}?`)) onAction('collect-payment', { amount: folio.balance }, 'Đã ghi nhận thu số dư.'); }}>Ghi nhận thu số dư</button>}
+        {inProgress && <button className="button-primary compact" disabled={disabled || !folio.invoice || folio.balance !== 0}
+          onClick={() => onAction('complete-checkout', {}, 'Đã hoàn tất trả phòng.')}>Hoàn tất trả phòng</button>}
+      </div>
+    </section>}
+  </>;
+}
+
+function ServiceQueue({ bookings, disabled, onResolve, onOpen }: {
+  bookings: Booking[]; disabled: boolean; onResolve: ResolveService; onOpen?: (booking: Booking) => void;
+}) {
+  const pending = bookings.flatMap(booking => booking.serviceRequests.filter(request => request.status === 'PENDING')
+    .map(request => ({ booking, request })));
+  return <section className="surface-card live-panel">
+    <h2>Yêu cầu dịch vụ chờ xử lý</h2>
+    {!pending.length && <p>Chưa có yêu cầu dịch vụ từ khách.</p>}
+    <div className="live-rows">{pending.map(({ booking, request }) => (
+      <div className="live-assignment" key={request.id}>
+        <div><b>{request.name} · {money(request.amount)}</b>
+          <span>Phòng {request.roomCode} · {booking.code} · {when(request.createdAt)}</span></div>
+        <div className="live-action-group">
+          {onOpen && <button className="outline-button" onClick={() => onOpen(booking)}>Xem đơn</button>}
+          <button className="outline-button" disabled={disabled} onClick={() => onResolve(booking, request.id, 'DECLINED')}>Từ chối dịch vụ</button>
+          <button className="button-primary compact" disabled={disabled} onClick={() => onResolve(booking, request.id, 'ACCEPTED')}>Xác nhận dịch vụ</button>
+        </div>
+      </div>
+    ))}</div>
+  </section>;
+}

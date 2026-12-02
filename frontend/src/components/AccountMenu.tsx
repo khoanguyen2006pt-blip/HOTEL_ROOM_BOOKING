@@ -5,12 +5,14 @@ import './AccountMenu.css';
 
 type AccountMenuProps = {
   user: SessionUser;
+  signingOut: boolean;
   onOpen: () => void;
   onBookings?: () => void;
+  onSwitchAccount?: () => void;
   onLogout: () => void;
 };
 
-export function AccountMenu({ user, onOpen, onBookings, onLogout }: AccountMenuProps) {
+export function AccountMenu({ user, signingOut, onOpen, onBookings, onSwitchAccount, onLogout }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -58,6 +60,7 @@ export function AccountMenu({ user, onOpen, onBookings, onLogout }: AccountMenuP
       <button
         type="button"
         className="account-chip"
+        disabled={signingOut}
         ref={trigger}
         aria-label={onBookings ? `Tài khoản: ${user.fullName}` : 'Đăng xuất'}
         aria-expanded={onBookings ? showMenu : undefined}
@@ -74,7 +77,10 @@ export function AccountMenu({ user, onOpen, onBookings, onLogout }: AccountMenuP
           <button type="button" onClick={() => { setOpen(false); onBookings?.(); }}>
             <Icon name="bag" size={17} /> Đặt phòng của tôi
           </button>
-          <button type="button" onClick={onLogout}>
+          {onSwitchAccount && <button type="button" disabled={signingOut} onClick={onSwitchAccount}>
+            <Icon name="users" size={17} /> Đổi tài khoản
+          </button>}
+          <button type="button" disabled={signingOut} onClick={onLogout}>
             <Icon name="logout" size={17} /> Đăng xuất
           </button>
         </div>

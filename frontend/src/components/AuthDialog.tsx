@@ -1,10 +1,50 @@
 import { useState, type FormEvent } from 'react';
-import { useAuth } from '../hooks/useAuth';
-import { Icon } from './Icon';
+import type { useAuth } from '../hooks/useAuth';
 import type { SessionUser } from '../api/authApi';
-export function AuthDialog({onClose,onDone}:{onClose:()=>void;onDone:(user:SessionUser)=>void}){
-  const [mode,setMode]=useState<'login'|'register'>('login');
-  const {login,register,busy,error}=useAuth();
-  const submit=async(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.currentTarget).entries());try{const user=mode==='login'?await login({email:String(values.email),password:String(values.password)}):await register({email:String(values.email),password:String(values.password),fullName:String(values.fullName),phone:String(values.phone)});onDone(user)}catch{/* Field-level error is shown below. */}};
-  return <div className="overlay auth-overlay" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><section className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle"><button className="icon-only close-dialog" onClick={onClose} aria-label="Đóng"><Icon name="close"/></button><div className="auth-aside"><span className="brand-monogram">A<span>N</span></span><p>Một không gian để nghỉ ngơi. Một hành trình được chăm chút.</p><span className="auth-aside-bottom">AN HOTEL · SAIGON</span></div><div className="auth-main"><span className="eyebrow">{mode==='login'?'THÀNH VIÊN AN':'BẮT ĐẦU HÀNH TRÌNH'}</span><h2 id="authTitle">{mode==='login'?'Chào mừng trở lại.':'Tạo tài khoản của bạn.'}</h2><p className="auth-copy">{mode==='login'?'Đăng nhập để xem và quản lý đặt phòng của bạn.':'Tạo tài khoản để đặt phòng và theo dõi kỳ lưu trú.'}</p><form onSubmit={submit} className="auth-form">{mode==='register'&&<><label>Họ và tên<input name="fullName" placeholder="Tên đầy đủ" autoComplete="name" required/></label><label>Số điện thoại<input name="phone" placeholder="09xx xxx xxx" autoComplete="tel" required/></label></>}<label>Email<input name="email" type="email" placeholder="ban@email.com" autoComplete="email" required/></label><label>Mật khẩu<input name="password" type="password" placeholder="Tối thiểu 8 ký tự" minLength={8} autoComplete={mode==='login'?'current-password':'new-password'} required/></label>{error&&<p className="form-error">{error}</p>}<button className="button-primary full-width" disabled={busy}>{busy?'Đang xử lý...':mode==='login'?'Đăng nhập':'Tạo tài khoản'}<Icon name="arrow" size={17}/></button></form><p className="auth-switch">{mode==='login'?'Chưa có tài khoản?':'Đã là thành viên?'} <button onClick={()=>setMode(mode==='login'?'register':'login')}>{mode==='login'?'Đăng ký':'Đăng nhập'}</button></p><small className="mock-note">{import.meta.env.VITE_USE_MOCK_API!=='false'?'Bản giao diện demo · Dữ liệu phiên sẽ lưu trong trình duyệt.':''}</small></div></section></div>
+import { Icon } from './Icon';
+
+type Props = { auth: ReturnType<typeof useAuth>; onClose: () => void; onDone: (user: SessionUser) => void };
+
+export function AuthDialog({ auth, onClose, onDone }: Props) {
+  const [registering, setRegistering] = useState(false);
+  const label = registering ? 'Tạo tài khoản' : 'Đăng nhập';
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const credentials = { email: String(values.get('email')), password: String(values.get('password')) };
+    try {
+      const user = registering ? await auth.register({
+        ...credentials, fullName: String(values.get('fullName')), phone: String(values.get('phone')),
+      }) : await auth.login(credentials);
+      onDone(user);
+    } catch {
+      // The form displays the service error.
+    }
+  }
+
+  return (
+    <div className="overlay auth-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !auth.busy) onClose(); }}>
+      <section className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+        <button className="icon-only close-dialog" disabled={auth.busy} onClick={onClose} aria-label="Đóng"><Icon name="close" /></button>
+        <div className="auth-aside"><span className="brand-monogram">A<span>N</span></span><span className="auth-aside-bottom">AN HOTEL · SAIGON</span></div>
+        <div className="auth-main">
+          <h2 id="authTitle">{label}</h2>
+          <p className="auth-copy">{registering ? 'Tạo tài khoản khách để đặt phòng.' : 'Khách và nhân viên đăng nhập bằng tài khoản đã được cấp.'}</p>
+          <form onSubmit={submit} className="auth-form">
+            {registering && <>
+              <label>Họ và tên<input name="fullName" autoComplete="name" maxLength={100} required /></label>
+              <label>Số điện thoại<input name="phone" autoComplete="tel" type="tel" maxLength={30} required /></label>
+            </>}
+            <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+            <label>Mật khẩu<input name="password" type="password" minLength={registering ? 12 : undefined} maxLength={256} autoComplete={registering ? 'new-password' : 'current-password'} required /></label>
+            {registering && <small>Tối thiểu 12 ký tự.</small>}
+            {auth.error && <p className="form-error" role="alert">{auth.error}</p>}
+            <button className="button-primary full-width" disabled={auth.busy}>{auth.busy ? 'Đang xử lý...' : label}<Icon name="arrow" size={17} /></button>
+          </form>
+          <p className="auth-switch">{registering ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} <button type="button" disabled={auth.busy} onClick={() => { auth.clearError(); setRegistering(!registering); }}>{registering ? 'Đăng nhập' : 'Đăng ký khách'}</button></p>
+        </div>
+      </section>
+    </div>
+  );
 }

@@ -1,0 +1,30 @@
+.hold-expired {
+  margin: 18px 0 10px;
+  padding: 14px;
+  border: 1px solid #cfb6a5;
+  background: #f4e9df;
+  color: #614439;
+  line-height: 1.5;
+}
+
+.hold-expired p {
+  margin: 4px 0;
+}
+
+.hold-demo-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border: 1px solid #b6afa0;
+  background: transparent;
+  color: #4e453a;
+  cursor: pointer;
+}
+
+.hold-demo-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.booking-hold-actions { display: flex; flex-wrap: wrap; gap: 8px; }

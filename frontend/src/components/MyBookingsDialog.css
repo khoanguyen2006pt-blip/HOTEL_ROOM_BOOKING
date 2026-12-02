@@ -1,0 +1,44 @@
+.my-booking-charges {
+  margin: 12px 0;
+  padding: 10px 0;
+  border-top: 1px solid #d9dacf;
+}
+
+.my-booking-charges summary {
+  color: #465342;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.my-booking-charges ul {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+}
+
+.my-booking-charges li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 14px;
+  padding: 5px 0;
+}
+
+.my-booking-charges li b {
+  white-space: nowrap;
+}
+.guest-services {
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid #d9dacf;
+}
+.guest-services h4 { margin: 0 0 10px; }
+.guest-services form { display: grid; gap: 9px; }
+.guest-services form p { margin: 0; }
+.guest-services label { display: grid; gap: 4px; }
+.guest-services select { width: 100%; padding: 7px; color: #343c32; background: #fff; border: 1px solid #c2c8bd; }
+.guest-services ul { list-style: none; padding: 0; margin: 10px 0 0; }
+.guest-services li { display: flex; justify-content: space-between; align-items: start; gap: 8px; padding: 8px 0; border-top: 1px solid #d9dacf; }
+.guest-services li small, .guest-services li button { display: block; }
+.guest-services li b { white-space: nowrap; }
+.my-booking-note { white-space: pre-wrap; overflow-wrap: anywhere; }
