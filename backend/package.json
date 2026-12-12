@@ -4,7 +4,37 @@
   "private": true,
   "description": "REST API cho hệ thống đặt phòng Maison An (đồ án minh họa)",
   "main": "server.js",
-  "scripts": { "start": "node v2/server.js", "dev": "node --watch v2/server.js --demo", "demo:setup": "node v2/setup-demo.js", "staff:create": "node v2/create-staff.js", "start:legacy": "node server.js", "db:init": "node scripts/init-db.js", "admin:create": "node scripts/create-admin.js" },
-  "engines": { "node": ">=22.13" },
-  "dependencies": { "bcryptjs": "^2.4.3", "cors": "^2.8.5", "dotenv": "^16.4.7", "express": "^4.21.2", "express-rate-limit": "^7.5.0", "helmet": "^8.0.0", "jsonwebtoken": "^9.0.2", "pg": "^8.13.1" }
+  "scripts": {
+    "start": "node v2/server.js",
+    "dev": "node --watch v2/server.js --demo",
+    "demo:setup": "node v2/setup-demo.js",
+    "staff:create": "node v2/create-staff.js",
+    "start:legacy": "node server.js",
+    "db:init": "node scripts/init-db.js",
+    "admin:create": "node scripts/create-admin.js",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:unit": "node --test test/unit/rules.test.cjs && npm --prefix ../frontend run test:unit",
+    "test:integration": "node --test test/integration/hotel-api.test.cjs",
+    "test:e2e": "npm --prefix ../frontend run build && playwright test",
+    "test:all": "npm test && npm run test:e2e",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=v2/rules.js test/unit/rules.test.cjs",
+    "test:acceptance": "node --test test/acceptance/stay-policy.test.cjs",
+    "test:k6": "node test/performance/run-k6.cjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
 }
